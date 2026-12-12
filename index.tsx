@@ -7,9 +7,7 @@
 import { definePluginSettings } from "@api/Settings";
 import definePlugin, { OptionType } from "@utils/types";
 import { findByPropsLazy } from "@webpack";
-import * as WebpackCommon from "@webpack/common";
-
-const {
+import {
     ChannelStore,
     FluxDispatcher,
     MessageActions,
@@ -17,10 +15,8 @@ const {
     React,
     RestAPI,
     UserStore,
-    useEffect,
-    useRef,
-    useState,
-} = WebpackCommon;
+} from "@webpack/common";
+import * as WebpackCommon from "@webpack/common";
 
 const PrivateChannelSortStore = findByPropsLazy("getPrivateChannelIds");
 const ReactDOMClientLazy = findByPropsLazy("createRoot", "hydrateRoot");
@@ -183,22 +179,17 @@ interface SimpleMessage {
 }
 
 function FloatingDmDock() {
-    const { defaultOpen } = settings.use(["defaultOpen"]);
-    const [isOpen, setIsOpen] = useState(defaultOpen);
-    const [dmChannels, setDmChannels] = useState<any[]>([]);
-    const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
-    const [messages, setMessages] = useState<SimpleMessage[]>([]);
-    const [inputValue, setInputValue] = useState("");
-    const [unreadMap, setUnreadMap] = useState<Record<string, boolean>>({});
+    const [isOpen, setIsOpen] = React.useState<boolean>(() => Boolean(settings.store.defaultOpen));
+    const [dmChannels, setDmChannels] = React.useState<any[]>([]);
+    const [selectedChannelId, setSelectedChannelId] = React.useState<string | null>(null);
+    const [messages, setMessages] = React.useState<SimpleMessage[]>([]);
+    const [inputValue, setInputValue] = React.useState("");
+    const [unreadMap, setUnreadMap] = React.useState<Record<string, boolean>>({});
 
-    const [position, setPosition] = useState({ x: 76, y: 40 });
-    const isDragging = useRef(false);
-    const dragOffset = useRef({ x: 0, y: 0 });
-    const messagesEndRef = useRef<HTMLDivElement | null>(null);
-
-    useEffect(() => {
-        setIsOpen(defaultOpen);
-    }, [defaultOpen]);
+    const [position, setPosition] = React.useState({ x: 76, y: 40 });
+    const isDragging = React.useRef(false);
+    const dragOffset = React.useRef({ x: 0, y: 0 });
+    const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
 
     const getChannelLabel = (channel: any) => {
         if (!channel) return "Unknown DM";
@@ -258,7 +249,7 @@ function FloatingDmDock() {
         }
     };
 
-    useEffect(() => {
+    React.useEffect(() => {
         refreshChannels();
 
         const onMessageCreate = (event: any) => {
@@ -282,14 +273,14 @@ function FloatingDmDock() {
         };
     }, [selectedChannelId]);
 
-    useEffect(() => {
+    React.useEffect(() => {
         if (selectedChannelId && isOpen) {
             loadMessages(selectedChannelId);
             setUnreadMap(prev => ({ ...prev, [selectedChannelId]: false }));
         }
     }, [selectedChannelId, isOpen]);
 
-    useEffect(() => {
+    React.useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }, [messages]);
 
@@ -321,7 +312,7 @@ function FloatingDmDock() {
         };
     };
 
-    useEffect(() => {
+    React.useEffect(() => {
         const handleMouseMove = (e: MouseEvent) => {
             if (!isDragging.current) return;
             setPosition({
@@ -429,7 +420,6 @@ export default definePlugin({
     settings,
 
     start() {
-        console.log("[FloatingDmDock] Starting plugin...");
         document.getElementById("vc-floating-dm-dock")?.remove();
 
         container = document.createElement("div");
@@ -447,10 +437,8 @@ export default definePlugin({
         if (typeof createRootFn === "function") {
             root = createRootFn(container);
             root.render(<FloatingDmDock />);
-            console.log("[FloatingDmDock] Mounted via createRoot");
         } else if (typeof anyCommon.ReactDOM?.render === "function") {
             anyCommon.ReactDOM.render(<FloatingDmDock />, container);
-            console.log("[FloatingDmDock] Mounted via ReactDOM.render");
         } else {
             throw new Error("Could not locate React createRoot or render in Discord");
         }
