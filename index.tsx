@@ -13,6 +13,7 @@ import {
     MessageActions,
     MessageStore,
     React,
+    ReadStateStore,
     RestAPI,
     UserStore,
 } from "@webpack/common";
@@ -30,6 +31,7 @@ const STYLES = `
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
+    gap: 6px !important;
     visibility: visible !important;
     opacity: 1 !important;
     pointer-events: auto !important;
@@ -51,6 +53,15 @@ const STYLES = `
 .dm-toggle-btn:hover {
     background-color: var(--brand-560, #4752c4) !important;
     background: var(--brand-560, #4752c4) !important;
+}
+
+.dm-toggle-dot {
+    width: 8px !important;
+    height: 8px !important;
+    border-radius: 50% !important;
+    background-color: var(--status-danger, #f23f43) !important;
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85) !important;
+    flex-shrink: 0 !important;
 }
 
 .dm-dock {
@@ -132,6 +143,13 @@ const STYLES = `
     flex: 1 !important;
 }
 
+.dm-picker-trigger-right {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-shrink: 0 !important;
+}
+
 .dm-picker-avatar {
     width: 22px !important;
     height: 22px !important;
@@ -201,6 +219,11 @@ const STYLES = `
     font-weight: 600 !important;
 }
 
+.dm-picker-item-unread {
+    color: var(--header-primary, #ffffff) !important;
+    font-weight: 700 !important;
+}
+
 .dm-picker-item-left {
     display: flex !important;
     align-items: center !important;
@@ -214,6 +237,7 @@ const STYLES = `
     height: 8px !important;
     border-radius: 50% !important;
     background-color: var(--status-danger, #f23f43) !important;
+    box-shadow: 0 0 6px rgba(242, 63, 67, 0.65) !important;
     flex-shrink: 0 !important;
 }
 
@@ -577,13 +601,26 @@ function FloatingDmDock() {
         return names.join(", ") || "Direct Message";
     };
 
-    const refreshChannels = () => {
+    const refreshChannels = (syncInitialUnread = false) => {
         try {
             const ids: string[] = PrivateChannelSortStore?.getPrivateChannelIds?.() || [];
             const channels = ids
                 .map(id => ChannelStore?.getChannel?.(id))
                 .filter(c => c && (c.type === 1 || c.type === 3));
             setDmChannels(channels);
+
+            if (syncInitialUnread && ReadStateStore?.hasUnread) {
+                setUnreadMap(prev => {
+                    const next = { ...prev };
+                    for (const ch of channels) {
+                        if (ReadStateStore.hasUnread(ch.id)) {
+                            next[ch.id] = true;
+                        }
+                    }
+                    return next;
+                });
+            }
+
             if (!selectedChannelId && channels.length > 0) {
                 setSelectedChannelId(channels[0].id);
             }
@@ -687,7 +724,7 @@ function FloatingDmDock() {
     };
 
     React.useEffect(() => {
-        refreshChannels();
+        refreshChannels(true);
 
         const onMessageCreate = (event: any) => {
             const msg = event.message;
@@ -695,20 +732,37 @@ function FloatingDmDock() {
             const channel = ChannelStore?.getChannel?.(msg.channel_id);
             if (!channel || (channel.type !== 1 && channel.type !== 3)) return;
 
-            refreshChannels();
+            refreshChannels(false);
+
+            const myId = UserStore?.getCurrentUser?.()?.id;
+            const isFromOtherUser = msg.author?.id && msg.author.id !== myId;
 
             if (msg.channel_id === selectedChannelId) {
                 syncMessagesFromStore(msg.channel_id);
-            } else {
+                if (!isOpen && isFromOtherUser) {
+                    setUnreadMap(prev => ({ ...prev, [msg.channel_id]: true }));
+                }
+            } else if (isFromOtherUser) {
                 setUnreadMap(prev => ({ ...prev, [msg.channel_id]: true }));
             }
         };
 
+        const onMessageAck = (event: any) => {
+            if (event?.channelId) {
+                setUnreadMap(prev => {
+                    if (!prev[event.channelId]) return prev;
+                    return { ...prev, [event.channelId]: false };
+                });
+            }
+        };
+
         FluxDispatcher?.subscribe?.("MESSAGE_CREATE", onMessageCreate);
+        FluxDispatcher?.subscribe?.("MESSAGE_ACK", onMessageAck);
         return () => {
             FluxDispatcher?.unsubscribe?.("MESSAGE_CREATE", onMessageCreate);
+            FluxDispatcher?.unsubscribe?.("MESSAGE_ACK", onMessageAck);
         };
-    }, [selectedChannelId]);
+    }, [selectedChannelId, isOpen]);
 
     React.useEffect(() => {
         setReplyingTo(null);
@@ -800,6 +854,9 @@ function FloatingDmDock() {
 
     const currentUserId = UserStore?.getCurrentUser?.()?.id;
     const hasUnread = Object.values(unreadMap).some(Boolean);
+    const hasOtherUnread = Object.entries(unreadMap).some(
+        ([id, isUnread]) => isUnread && id !== selectedChannelId
+    );
     const activeChannel = dmChannels.find(c => c.id === selectedChannelId);
 
     return (
@@ -809,7 +866,8 @@ function FloatingDmDock() {
                 className="dm-toggle-btn"
                 onClick={() => setIsOpen(prev => !prev)}
             >
-                {isOpen ? "Close DMs" : `DMs${hasUnread ? " •" : ""}`}
+                <span>{isOpen ? "Close DMs" : "DMs"}</span>
+                {hasUnread && <span className="dm-toggle-dot" title="Unread DM" />}
             </button>
 
             {isOpen && (
@@ -838,18 +896,22 @@ function FloatingDmDock() {
                                         {getChannelLabel(activeChannel)}
                                     </span>
                                 </div>
-                                <span className="dm-picker-caret">{dropdownOpen ? "▲" : "▼"}</span>
+                                <div className="dm-picker-trigger-right">
+                                    {hasOtherUnread && <span className="dm-unread-dot" title="New DM in another chat" />}
+                                    <span className="dm-picker-caret">{dropdownOpen ? "▲" : "▼"}</span>
+                                </div>
                             </button>
 
                             {dropdownOpen && (
                                 <div className="dm-picker-menu">
                                     {dmChannels.map(ch => {
                                         const isSelected = ch.id === selectedChannelId;
+                                        const isUnread = Boolean(unreadMap[ch.id]);
                                         return (
                                             <button
                                                 key={ch.id}
                                                 type="button"
-                                                className={`dm-picker-item ${isSelected ? "dm-picker-item-active" : ""}`}
+                                                className={`dm-picker-item ${isSelected ? "dm-picker-item-active" : ""} ${isUnread ? "dm-picker-item-unread" : ""}`}
                                                 onClick={() => {
                                                     setSelectedChannelId(ch.id);
                                                     setDropdownOpen(false);
@@ -865,7 +927,7 @@ function FloatingDmDock() {
                                                         {getChannelLabel(ch)}
                                                     </span>
                                                 </div>
-                                                {unreadMap[ch.id] && <span className="dm-unread-dot" />}
+                                                {isUnread && <span className="dm-unread-dot" title="Unread message" />}
                                             </button>
                                         );
                                     })}
