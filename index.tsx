@@ -135,6 +135,10 @@ const STYLES = `
     border-color: var(--brand-500, #5865f2) !important;
 }
 
+.dm-picker-trigger-has-unread {
+    border-color: rgba(242, 63, 67, 0.55) !important;
+}
+
 .dm-picker-trigger-left {
     display: flex !important;
     align-items: center !important;
@@ -587,6 +591,44 @@ function FloatingDmDock() {
     const inputRef = React.useRef<HTMLInputElement | null>(null);
     const pickerRef = React.useRef<HTMLDivElement | null>(null);
 
+    const markChannelAsRead = async (channelId: string, specificMessageId?: string) => {
+        if (!channelId) return;
+        setUnreadMap(prev => {
+            if (!prev[channelId]) return prev;
+            return { ...prev, [channelId]: false };
+        });
+
+        try {
+            const channel = ChannelStore?.getChannel?.(channelId);
+            const msgCollection = MessageStore?.getMessages?.(channelId);
+            const lastMsgId =
+                specificMessageId ||
+                msgCollection?.last?.()?.id ||
+                channel?.lastMessageId ||
+                ReadStateStore?.lastMessageId?.(channelId);
+
+            if (!lastMsgId) return;
+
+            const anyMsgActions = MessageActions as any;
+            if (typeof anyMsgActions?.ack === "function") {
+                anyMsgActions.ack(channelId, lastMsgId);
+            } else {
+                await RestAPI.post({
+                    url: `/channels/${channelId}/messages/${lastMsgId}/ack`,
+                    body: { token: null },
+                });
+            }
+
+            FluxDispatcher?.dispatch?.({
+                type: "MESSAGE_ACK",
+                channelId,
+                messageId: lastMsgId,
+            });
+        } catch (err) {
+            console.error("[FloatingDmDock] Failed to mark channel as read:", err);
+        }
+    };
+
     const getChannelLabel = (channel: any) => {
         if (!channel) return "Unknown DM";
         if (channel.name) return channel.name;
@@ -636,6 +678,7 @@ function FloatingDmDock() {
                 await MessageActions?.fetchMessages?.({ channelId, limit: 25 });
             }
             syncMessagesFromStore(channelId);
+            markChannelAsRead(channelId);
         } catch (e) {
             console.error("[FloatingDmDock] loadMessages error:", e);
         }
@@ -739,7 +782,9 @@ function FloatingDmDock() {
 
             if (msg.channel_id === selectedChannelId) {
                 syncMessagesFromStore(msg.channel_id);
-                if (!isOpen && isFromOtherUser) {
+                if (isOpen) {
+                    markChannelAsRead(msg.channel_id, msg.id);
+                } else if (isFromOtherUser) {
                     setUnreadMap(prev => ({ ...prev, [msg.channel_id]: true }));
                 }
             } else if (isFromOtherUser) {
@@ -768,7 +813,6 @@ function FloatingDmDock() {
         setReplyingTo(null);
         if (selectedChannelId && isOpen) {
             loadMessages(selectedChannelId);
-            setUnreadMap(prev => ({ ...prev, [selectedChannelId]: false }));
         }
     }, [selectedChannelId, isOpen]);
 
@@ -854,9 +898,6 @@ function FloatingDmDock() {
 
     const currentUserId = UserStore?.getCurrentUser?.()?.id;
     const hasUnread = Object.values(unreadMap).some(Boolean);
-    const hasOtherUnread = Object.entries(unreadMap).some(
-        ([id, isUnread]) => isUnread && id !== selectedChannelId
-    );
     const activeChannel = dmChannels.find(c => c.id === selectedChannelId);
 
     return (
@@ -883,7 +924,7 @@ function FloatingDmDock() {
                         >
                             <button
                                 type="button"
-                                className="dm-picker-trigger"
+                                className={`dm-picker-trigger ${hasUnread ? "dm-picker-trigger-has-unread" : ""}`}
                                 onClick={() => setDropdownOpen(prev => !prev)}
                             >
                                 <div className="dm-picker-trigger-left">
@@ -897,7 +938,7 @@ function FloatingDmDock() {
                                     </span>
                                 </div>
                                 <div className="dm-picker-trigger-right">
-                                    {hasOtherUnread && <span className="dm-unread-dot" title="New DM in another chat" />}
+                                    {hasUnread && <span className="dm-unread-dot" title="Unread DM" />}
                                     <span className="dm-picker-caret">{dropdownOpen ? "▲" : "▼"}</span>
                                 </div>
                             </button>
@@ -915,6 +956,7 @@ function FloatingDmDock() {
                                                 onClick={() => {
                                                     setSelectedChannelId(ch.id);
                                                     setDropdownOpen(false);
+                                                    markChannelAsRead(ch.id);
                                                 }}
                                             >
                                                 <div className="dm-picker-item-left">
