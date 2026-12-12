@@ -1,1 +1,1 @@
-
+When downloading make sure to have a file named "FloatinDmDock" in your userplugins folder. Install the "index.tsx" file into the folder and do "pnpm build" and "pnpm inject" in terminal before opening discord.
