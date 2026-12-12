@@ -29,8 +29,8 @@ const STYLES = `
 .dm-toggle-btn {
     position: fixed !important;
     top: 6px !important;
-    right: 225px !important;
-    z-index: 999999 !important;
+    left: 76px !important;
+    z-index: 2147483647 !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -48,7 +48,7 @@ const STYLES = `
     font-size: 12px !important;
     line-height: 16px !important;
     cursor: pointer !important;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
     transition: background-color 0.15s ease !important;
 }
 
@@ -65,7 +65,7 @@ const STYLES = `
     border: 1px solid #1e1f22 !important;
     border-radius: 10px !important;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
-    z-index: 999999 !important;
+    z-index: 2147483647 !important;
     display: flex !important;
     flex-direction: column !important;
     overflow: hidden !important;
@@ -183,62 +183,79 @@ interface SimpleMessage {
 }
 
 function FloatingDmDock() {
-    const [isOpen, setIsOpen] = useState(settings.store.defaultOpen);
+    const { defaultOpen } = settings.use(["defaultOpen"]);
+    const [isOpen, setIsOpen] = useState(defaultOpen);
     const [dmChannels, setDmChannels] = useState<any[]>([]);
     const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
     const [messages, setMessages] = useState<SimpleMessage[]>([]);
     const [inputValue, setInputValue] = useState("");
     const [unreadMap, setUnreadMap] = useState<Record<string, boolean>>({});
 
-    const [position, setPosition] = useState({ x: window.innerWidth - 360, y: 40 });
+    const [position, setPosition] = useState({ x: 76, y: 40 });
     const isDragging = useRef(false);
     const dragOffset = useRef({ x: 0, y: 0 });
     const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
+    useEffect(() => {
+        setIsOpen(defaultOpen);
+    }, [defaultOpen]);
+
     const getChannelLabel = (channel: any) => {
         if (!channel) return "Unknown DM";
         if (channel.name) return channel.name;
-        const currentUserId = UserStore.getCurrentUser()?.id;
+        const currentUserId = UserStore?.getCurrentUser?.()?.id;
         const recipientIds: string[] = channel.recipients || [];
         const names = recipientIds
             .filter(id => id !== currentUserId)
             .map(id => {
-                const u = UserStore.getUser(id);
+                const u = UserStore?.getUser?.(id);
                 return u ? (u.globalName || u.username) : "User";
             });
         return names.join(", ") || "Direct Message";
     };
 
     const refreshChannels = () => {
-        const ids: string[] = PrivateChannelSortStore?.getPrivateChannelIds?.() || [];
-        const channels = ids
-            .map(id => ChannelStore.getChannel(id))
-            .filter(c => c && (c.type === 1 || c.type === 3));
-        setDmChannels(channels);
-        if (!selectedChannelId && channels.length > 0) {
-            setSelectedChannelId(channels[0].id);
+        try {
+            const ids: string[] = PrivateChannelSortStore?.getPrivateChannelIds?.() || [];
+            const channels = ids
+                .map(id => ChannelStore?.getChannel?.(id))
+                .filter(c => c && (c.type === 1 || c.type === 3));
+            setDmChannels(channels);
+            if (!selectedChannelId && channels.length > 0) {
+                setSelectedChannelId(channels[0].id);
+            }
+        } catch (e) {
+            console.error("[FloatingDmDock] refreshChannels error:", e);
         }
     };
 
     const loadMessages = async (channelId: string) => {
-        const cached = MessageStore.getMessages(channelId);
-        if (!cached || cached.length === 0) {
-            await MessageActions.fetchMessages({ channelId, limit: 25 });
+        try {
+            const cached = MessageStore?.getMessages?.(channelId);
+            if (!cached || cached.length === 0) {
+                await MessageActions?.fetchMessages?.({ channelId, limit: 25 });
+            }
+            syncMessagesFromStore(channelId);
+        } catch (e) {
+            console.error("[FloatingDmDock] loadMessages error:", e);
         }
-        syncMessagesFromStore(channelId);
     };
 
     const syncMessagesFromStore = (channelId: string) => {
-        const msgCollection = MessageStore.getMessages(channelId);
-        if (!msgCollection) return;
-        const arr = msgCollection.toArray().slice(-30).map((m: any) => ({
-            id: m.id,
-            content: m.content || (m.attachments?.length ? "[Attachment]" : "[Embed]"),
-            authorId: m.author.id,
-            authorName: m.author.globalName || m.author.username,
-            timestamp: new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        }));
-        setMessages(arr);
+        try {
+            const msgCollection = MessageStore?.getMessages?.(channelId);
+            if (!msgCollection) return;
+            const arr = msgCollection.toArray().slice(-30).map((m: any) => ({
+                id: m.id,
+                content: m.content || (m.attachments?.length ? "[Attachment]" : "[Embed]"),
+                authorId: m.author?.id || "",
+                authorName: m.author?.globalName || m.author?.username || "User",
+                timestamp: new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            }));
+            setMessages(arr);
+        } catch (e) {
+            console.error("[FloatingDmDock] syncMessagesFromStore error:", e);
+        }
     };
 
     useEffect(() => {
@@ -247,7 +264,7 @@ function FloatingDmDock() {
         const onMessageCreate = (event: any) => {
             const msg = event.message;
             if (!msg) return;
-            const channel = ChannelStore.getChannel(msg.channel_id);
+            const channel = ChannelStore?.getChannel?.(msg.channel_id);
             if (!channel || (channel.type !== 1 && channel.type !== 3)) return;
 
             refreshChannels();
@@ -259,9 +276,9 @@ function FloatingDmDock() {
             }
         };
 
-        FluxDispatcher.subscribe("MESSAGE_CREATE", onMessageCreate);
+        FluxDispatcher?.subscribe?.("MESSAGE_CREATE", onMessageCreate);
         return () => {
-            FluxDispatcher.unsubscribe("MESSAGE_CREATE", onMessageCreate);
+            FluxDispatcher?.unsubscribe?.("MESSAGE_CREATE", onMessageCreate);
         };
     }, [selectedChannelId]);
 
@@ -325,7 +342,7 @@ function FloatingDmDock() {
         };
     }, []);
 
-    const currentUserId = UserStore.getCurrentUser()?.id;
+    const currentUserId = UserStore?.getCurrentUser?.()?.id;
     const hasUnread = Object.values(unreadMap).some(Boolean);
 
     return (
@@ -412,9 +429,13 @@ export default definePlugin({
     settings,
 
     start() {
+        console.log("[FloatingDmDock] Starting plugin...");
+        document.getElementById("vc-floating-dm-dock")?.remove();
+
         container = document.createElement("div");
         container.id = "vc-floating-dm-dock";
-        document.body.appendChild(container);
+        const target = document.getElementById("app-mount") || document.body;
+        target.appendChild(container);
 
         const anyCommon = WebpackCommon as any;
         const createRootFn =
@@ -426,8 +447,10 @@ export default definePlugin({
         if (typeof createRootFn === "function") {
             root = createRootFn(container);
             root.render(<FloatingDmDock />);
+            console.log("[FloatingDmDock] Mounted via createRoot");
         } else if (typeof anyCommon.ReactDOM?.render === "function") {
             anyCommon.ReactDOM.render(<FloatingDmDock />, container);
+            console.log("[FloatingDmDock] Mounted via ReactDOM.render");
         } else {
             throw new Error("Could not locate React createRoot or render in Discord");
         }
