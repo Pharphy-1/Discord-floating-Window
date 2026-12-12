@@ -84,6 +84,25 @@ const STYLES = `
     color: var(--text-normal, #dbdee1) !important;
     font-family: var(--font-primary) !important;
     backdrop-filter: blur(12px) !important;
+    --dm-bubble-alpha: 0.8;
+}
+
+.dm-dock-has-bg {
+    background-color: #141518 !important;
+}
+
+.dm-dock-has-bg .dm-header {
+    background-color: rgba(20, 21, 24, 0.72) !important;
+    backdrop-filter: blur(8px) !important;
+}
+
+.dm-dock-has-bg .dm-form {
+    background-color: rgba(20, 21, 24, 0.78) !important;
+    backdrop-filter: blur(8px) !important;
+}
+
+.dm-dock-has-bg .dm-form input {
+    background-color: rgba(49, 51, 56, 0.8) !important;
 }
 
 .dm-header {
@@ -256,9 +275,10 @@ const STYLES = `
 
 .dm-msg {
     position: relative !important;
-    background-color: var(--background-secondary, #2b2d31) !important;
+    background-color: rgba(30, 31, 34, var(--dm-bubble-alpha, 0.8)) !important;
+    backdrop-filter: blur(6px) !important;
     padding: 8px 10px !important;
-    border-radius: 6px !important;
+    border-radius: 8px !important;
     font-size: 13px !important;
     line-height: 1.35 !important;
     word-break: break-word !important;
@@ -269,11 +289,11 @@ const STYLES = `
 }
 
 .dm-msg:hover {
-    background-color: var(--background-modifier-hover, rgba(255, 255, 255, 0.04)) !important;
+    background-color: rgba(43, 45, 49, calc(var(--dm-bubble-alpha, 0.8) + 0.08)) !important;
 }
 
 .dm-msg-self {
-    background-color: var(--background-secondary-alt, #232428) !important;
+    background-color: rgba(38, 40, 46, var(--dm-bubble-alpha, 0.8)) !important;
     border-left: 3px solid var(--brand-500, #5865f2) !important;
 }
 
@@ -358,9 +378,30 @@ const STYLES = `
     background: var(--brand-500, #5865f2) !important;
 }
 
+.dm-forwarded-box {
+    margin-top: 4px !important;
+    padding: 6px 8px !important;
+    border-left: 3px solid var(--interactive-muted, #4e5058) !important;
+    background-color: rgba(0, 0, 0, 0.22) !important;
+    border-radius: 4px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+}
+
+.dm-forwarded-header {
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    font-style: italic !important;
+    color: var(--text-muted, #949ba4) !important;
+}
+
 .dm-embed {
     margin-top: 6px !important;
-    background-color: var(--background-tertiary, #1e1f22) !important;
+    background-color: rgba(24, 25, 28, var(--dm-bubble-alpha, 0.8)) !important;
     border-left: 3px solid var(--brand-500, #5865f2) !important;
     border-radius: 4px !important;
     padding: 6px 8px !important;
@@ -510,6 +551,25 @@ const settings = definePluginSettings({
         description: "Open the floating DM dock automatically on startup",
         default: false,
     },
+    backgroundImageUrl: {
+        type: OptionType.STRING,
+        description: "Direct image URL for the floating DM dock background (leave empty for default theme)",
+        default: "",
+    },
+    backgroundDimOpacity: {
+        type: OptionType.SLIDER,
+        description: "Dark overlay opacity over the background picture (higher = easier to read text)",
+        markers: [0, 0.2, 0.4, 0.5, 0.65, 0.8, 0.95],
+        default: 0.65,
+        stickToMarkers: false,
+    },
+    messageBubbleOpacity: {
+        type: OptionType.SLIDER,
+        description: "Transparency opacity of message bubbles (0 = fully see-through, 1 = solid)",
+        markers: [0, 0.2, 0.4, 0.6, 0.8, 1],
+        default: 0.8,
+        stickToMarkers: false,
+    },
 });
 
 interface SimpleEmbed {
@@ -535,6 +595,13 @@ interface SimpleAttachment {
     isVideo: boolean;
 }
 
+interface SimpleForwardedSnapshot {
+    content: string;
+    timestamp?: string;
+    embeds: SimpleEmbed[];
+    attachments: SimpleAttachment[];
+}
+
 interface SimpleReplyRef {
     authorName: string;
     content: string;
@@ -549,10 +616,9 @@ interface SimpleMessage {
     timestamp: string;
     embeds: SimpleEmbed[];
     attachments: SimpleAttachment[];
+    forwarded?: SimpleForwardedSnapshot;
     replyRef?: SimpleReplyRef;
 }
-
-const PURE_MEDIA_URL_REGEX = /^https?:\/\/\S+\.(?:gifv?|mp4|webm|mov|png|jpe?g|webp)(?:\?\S*)?$|^https?:\/\/(?:tenor\.com|media\.tenor\.com|giphy\.com|media\.giphy\.com|i\.giphy\.com|cdn\.discordapp\.com|media\.discordapp\.net)\/\S+$/i;
 
 function getUserAvatarUrl(user: any): string {
     if (!user) return "https://discordapp.com";
@@ -581,6 +647,195 @@ function getChannelAvatarUrl(channel: any): string {
         return getUserAvatarUrl(u);
     }
     return "https://discordapp.com";
+}
+
+function parseEmbeds(rawEmbeds: any[]): SimpleEmbed[] {
+    return (rawEmbeds || []).map((e: any) => {
+        let hexColor = "";
+        if (typeof e.color === "number") {
+            hexColor = `#${e.color.toString(16).padStart(6, "0")}`;
+        } else if (typeof e.color === "string" && e.color.startsWith("#")) {
+            hexColor = e.color;
+        }
+
+        const videoUrl = e.video?.proxyURL || e.video?.proxy_url || e.video?.url;
+        const imageUrl = e.image?.proxyURL || e.image?.proxy_url || e.image?.url;
+        const thumbnailUrl = e.thumbnail?.proxyURL || e.thumbnail?.proxy_url || e.thumbnail?.url;
+        const title = e.rawTitle || e.title;
+        const description = e.rawDescription || e.description;
+        const authorName = e.author?.name;
+        const fields = (e.fields || []).map((f: any) => ({
+            name: f.rawName || f.name || "",
+            value: f.rawValue || f.value || "",
+        }));
+
+        const isGifv = e.type === "gifv";
+        const isPureMedia =
+            isGifv ||
+            e.type === "image" ||
+            (e.type === "video" && !title && !description && !authorName && fields.length === 0);
+
+        return {
+            type: e.type,
+            title,
+            url: e.url,
+            description,
+            color: hexColor,
+            authorName,
+            imageUrl,
+            thumbnailUrl,
+            videoUrl,
+            isGifv,
+            isPureMedia,
+            fields,
+        };
+    });
+}
+
+function parseAttachments(rawAttachments: any[]): SimpleAttachment[] {
+    return (rawAttachments || []).map((a: any) => {
+        const url = a.proxy_url || a.proxyURL || a.url || "";
+        const filename = a.filename || "attachment";
+        const contentType = a.content_type || a.contentType || "";
+        const isVideo = Boolean(
+            contentType.startsWith("video/") ||
+            /\.(mp4|webm|mov|m4v)(\?|$)/i.test(filename) ||
+            /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url)
+        );
+        const isImage = !isVideo && Boolean(
+            contentType.startsWith("image/") ||
+            /\.(png|jpe?g|gif|webp)(\?|$)/i.test(filename) ||
+            /\.(png|jpe?g|gif|webp)(\?|$)/i.test(url)
+        );
+        return {
+            id: a.id || url,
+            filename,
+            url,
+            isImage,
+            isVideo,
+        };
+    });
+}
+
+function renderAttachmentsAndEmbeds(attachments: SimpleAttachment[], embeds: SimpleEmbed[]) {
+    return (
+        <>
+            {attachments.map(att =>
+                att.isVideo ? (
+                    <video
+                        key={att.id}
+                        className="dm-media-video"
+                        src={att.url}
+                        controls
+                        playsInline
+                        preload="metadata"
+                    />
+                ) : att.isImage ? (
+                    <a key={att.id} href={att.url} target="_blank" rel="noreferrer">
+                        <img className="dm-media-img" src={att.url} alt={att.filename} />
+                    </a>
+                ) : (
+                    <a
+                        key={att.id}
+                        className="dm-attachment-link"
+                        href={att.url}
+                        target="_blank"
+                        rel="noreferrer"
+                    >
+                        📎 {att.filename}
+                    </a>
+                )
+            )}
+
+            {embeds.map((emb, idx) => {
+                if (emb.isPureMedia) {
+                    if (emb.videoUrl) {
+                        return (
+                            <video
+                                key={idx}
+                                className="dm-media-video"
+                                src={emb.videoUrl}
+                                poster={emb.thumbnailUrl || emb.imageUrl}
+                                autoPlay={emb.isGifv}
+                                loop={emb.isGifv}
+                                muted={emb.isGifv}
+                                controls={!emb.isGifv}
+                                playsInline
+                            />
+                        );
+                    }
+                    if (emb.imageUrl || emb.thumbnailUrl) {
+                        return (
+                            <img
+                                key={idx}
+                                className="dm-media-img"
+                                src={emb.imageUrl || emb.thumbnailUrl}
+                                alt=""
+                            />
+                        );
+                    }
+                    return null;
+                }
+
+                return (
+                    <div
+                        key={idx}
+                        className="dm-embed"
+                        style={emb.color ? { borderLeftColor: emb.color } : undefined}
+                    >
+                        {emb.authorName && (
+                            <div className="dm-embed-author">{emb.authorName}</div>
+                        )}
+                        {emb.title && (
+                            emb.url ? (
+                                <a
+                                    className="dm-embed-title"
+                                    href={emb.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                >
+                                    {emb.title}
+                                </a>
+                            ) : (
+                                <div className="dm-embed-title-text">{emb.title}</div>
+                            )
+                        )}
+                        {emb.description && (
+                            <div className="dm-embed-desc">{emb.description}</div>
+                        )}
+                        {emb.fields && emb.fields.length > 0 && (
+                            <div className="dm-embed-fields">
+                                {emb.fields.map((f, fIdx) => (
+                                    <div key={fIdx}>
+                                        <div className="dm-embed-field-name">{f.name}</div>
+                                        <div className="dm-embed-field-val">{f.value}</div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        {emb.videoUrl ? (
+                            <video
+                                className="dm-media-video"
+                                src={emb.videoUrl}
+                                poster={emb.thumbnailUrl || emb.imageUrl}
+                                autoPlay={emb.isGifv}
+                                loop={emb.isGifv}
+                                muted={emb.isGifv}
+                                controls={!emb.isGifv}
+                                playsInline
+                            />
+                        ) : (emb.imageUrl || emb.thumbnailUrl) && (
+                            <img
+                                className="dm-media-img"
+                                src={emb.imageUrl || emb.thumbnailUrl}
+                                alt=""
+                            />
+                        )}
+                    </div>
+                );
+            })}
+        </>
+    );
 }
 
 function FloatingDmDock() {
@@ -701,73 +956,45 @@ function FloatingDmDock() {
 
             const arr: SimpleMessage[] = rawArr.map((m: any) => {
                 const storeUser = UserStore?.getUser?.(m.author?.id) || m.author;
-                const embeds: SimpleEmbed[] = (m.embeds || []).map((e: any) => {
-                    let hexColor = "";
-                    if (typeof e.color === "number") {
-                        hexColor = `#${e.color.toString(16).padStart(6, "0")}`;
-                    } else if (typeof e.color === "string" && e.color.startsWith("#")) {
-                        hexColor = e.color;
+                const embeds = parseEmbeds(m.embeds);
+                const attachments = parseAttachments(m.attachments);
+
+                let forwarded: SimpleForwardedSnapshot | undefined;
+                const snapshots = m.messageSnapshots || m.message_snapshots;
+                const refObj = m.messageReference || m.message_reference;
+                const isForwardRef = refObj?.type === 1;
+
+                if (Array.isArray(snapshots) && snapshots.length > 0) {
+                    const snapMsg = snapshots[0]?.message || snapshots[0];
+                    if (snapMsg) {
+                        const snapEmbeds = parseEmbeds(snapMsg.embeds);
+                        const snapAttachments = parseAttachments(snapMsg.attachments);
+                        const rawSnapContent = (snapMsg.content || "").trim();
+                        const snapHasMedia =
+                            snapEmbeds.some(e => e.videoUrl || e.imageUrl || e.thumbnailUrl) ||
+                            snapAttachments.some(a => a.isImage || a.isVideo);
+                        const hideSnapUrl = snapHasMedia && PURE_MEDIA_URL_REGEX.test(rawSnapContent);
+
+                        forwarded = {
+                            content: hideSnapUrl ? "" : (snapMsg.content || ""),
+                            timestamp: snapMsg.timestamp
+                                ? new Date(snapMsg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                                : undefined,
+                            embeds: snapEmbeds,
+                            attachments: snapAttachments,
+                        };
                     }
-
-                    const videoUrl = e.video?.proxyURL || e.video?.url;
-                    const imageUrl = e.image?.proxyURL || e.image?.url;
-                    const thumbnailUrl = e.thumbnail?.proxyURL || e.thumbnail?.url;
-                    const title = e.rawTitle || e.title;
-                    const description = e.rawDescription || e.description;
-                    const authorName = e.author?.name;
-                    const fields = (e.fields || []).map((f: any) => ({
-                        name: f.rawName || f.name || "",
-                        value: f.rawValue || f.value || "",
-                    }));
-
-                    const isGifv = e.type === "gifv";
-                    const isPureMedia =
-                        isGifv ||
-                        e.type === "image" ||
-                        (e.type === "video" && !title && !description && !authorName && fields.length === 0);
-
-                    return {
-                        type: e.type,
-                        title,
-                        url: e.url,
-                        description,
-                        color: hexColor,
-                        authorName,
-                        imageUrl,
-                        thumbnailUrl,
-                        videoUrl,
-                        isGifv,
-                        isPureMedia,
-                        fields,
+                } else if (isForwardRef) {
+                    forwarded = {
+                        content: "[Forwarded message]",
+                        embeds: [],
+                        attachments: [],
                     };
-                });
-
-                const attachments: SimpleAttachment[] = (m.attachments || []).map((a: any) => {
-                    const url = a.proxy_url || a.proxyURL || a.url || "";
-                    const filename = a.filename || "attachment";
-                    const contentType = a.content_type || a.contentType || "";
-                    const isVideo = Boolean(
-                        contentType.startsWith("video/") ||
-                        /\.(mp4|webm|mov|m4v)(\?|$)/i.test(filename) ||
-                        /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url)
-                    );
-                    const isImage = !isVideo && Boolean(
-                        contentType.startsWith("image/") ||
-                        /\.(png|jpe?g|gif|webp)(\?|$)/i.test(filename) ||
-                        /\.(png|jpe?g|gif|webp)(\?|$)/i.test(url)
-                    );
-                    return {
-                        id: a.id || url,
-                        filename,
-                        url,
-                        isImage,
-                        isVideo,
-                    };
-                });
+                }
 
                 let replyRef: SimpleReplyRef | undefined;
-                const refId = m.messageReference?.message_id || m.message_reference?.message_id;
-                if (refId) {
+                const refId = refObj?.message_id;
+                if (refId && !isForwardRef && !forwarded) {
                     const referencedMsg = MessageStore?.getMessage?.(channelId, refId) || rawArr.find((x: any) => x.id === refId);
                     if (referencedMsg) {
                         const refUser = UserStore?.getUser?.(referencedMsg.author?.id) || referencedMsg.author;
@@ -798,6 +1025,7 @@ function FloatingDmDock() {
                     timestamp: new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
                     embeds,
                     attachments,
+                    forwarded,
                     replyRef,
                 };
             });
@@ -950,6 +1178,28 @@ function FloatingDmDock() {
     const hasUnread = Object.values(unreadMap).some(Boolean);
     const activeChannel = dmChannels.find(c => c.id === selectedChannelId);
 
+    const bgUrl = (settings.store.backgroundImageUrl || "").trim();
+    const dimOpacity = typeof settings.store.backgroundDimOpacity === "number"
+        ? Math.max(0, Math.min(0.95, settings.store.backgroundDimOpacity))
+        : 0.65;
+    const bubbleAlpha = typeof settings.store.messageBubbleOpacity === "number"
+        ? Math.max(0, Math.min(1, settings.store.messageBubbleOpacity))
+        : 0.8;
+
+    const dockStyle: React.CSSProperties & Record<string, string> = {
+        left: `${position.x}px`,
+        top: `${position.y}px`,
+        "--dm-bubble-alpha": String(bubbleAlpha),
+    };
+
+    if (bgUrl) {
+        const safeUrl = bgUrl.replace(/"/g, '\\"');
+        dockStyle.backgroundImage = `linear-gradient(rgba(15, 16, 20, ${dimOpacity}), rgba(15, 16, 20, ${dimOpacity})), url("${safeUrl}")`;
+        dockStyle.backgroundSize = "100% 100%, contain";
+        dockStyle.backgroundPosition = "center, center";
+        dockStyle.backgroundRepeat = "no-repeat, no-repeat";
+    }
+
     return (
         <>
             <style>{STYLES}</style>
@@ -963,8 +1213,8 @@ function FloatingDmDock() {
 
             {isOpen && (
                 <div
-                    className="dm-dock"
-                    style={{ left: `${position.x}px`, top: `${position.y}px` }}
+                    className={`dm-dock ${bgUrl ? "dm-dock-has-bg" : ""}`}
+                    style={dockStyle}
                 >
                     <div className="dm-header" onMouseDown={handleMouseDown}>
                         <div
@@ -1081,120 +1331,18 @@ function FloatingDmDock() {
 
                                         {m.content && <div>{m.content}</div>}
 
-                                        {m.attachments.map(att =>
-                                            att.isVideo ? (
-                                                <video
-                                                    key={att.id}
-                                                    className="dm-media-video"
-                                                    src={att.url}
-                                                    controls
-                                                    playsInline
-                                                    preload="metadata"
-                                                />
-                                            ) : att.isImage ? (
-                                                <a key={att.id} href={att.url} target="_blank" rel="noreferrer">
-                                                    <img className="dm-media-img" src={att.url} alt={att.filename} />
-                                                </a>
-                                            ) : (
-                                                <a
-                                                    key={att.id}
-                                                    className="dm-attachment-link"
-                                                    href={att.url}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                >
-                                                    📎 {att.filename}
-                                                </a>
-                                            )
-                                        )}
+                                        {renderAttachmentsAndEmbeds(m.attachments, m.embeds)}
 
-                                        {m.embeds.map((emb, idx) => {
-                                            if (emb.isPureMedia) {
-                                                if (emb.videoUrl) {
-                                                    return (
-                                                        <video
-                                                            key={idx}
-                                                            className="dm-media-video"
-                                                            src={emb.videoUrl}
-                                                            poster={emb.thumbnailUrl || emb.imageUrl}
-                                                            autoPlay={emb.isGifv}
-                                                            loop={emb.isGifv}
-                                                            muted={emb.isGifv}
-                                                            controls={!emb.isGifv}
-                                                            playsInline
-                                                        />
-                                                    );
-                                                }
-                                                if (emb.imageUrl || emb.thumbnailUrl) {
-                                                    return (
-                                                        <img
-                                                            key={idx}
-                                                            className="dm-media-img"
-                                                            src={emb.imageUrl || emb.thumbnailUrl}
-                                                            alt=""
-                                                        />
-                                                    );
-                                                }
-                                                return null;
-                                            }
-
-                                            return (
-                                                <div
-                                                    key={idx}
-                                                    className="dm-embed"
-                                                    style={emb.color ? { borderLeftColor: emb.color } : undefined}
-                                                >
-                                                    {emb.authorName && (
-                                                        <div className="dm-embed-author">{emb.authorName}</div>
-                                                    )}
-                                                    {emb.title && (
-                                                        emb.url ? (
-                                                            <a
-                                                                className="dm-embed-title"
-                                                                href={emb.url}
-                                                                target="_blank"
-                                                                rel="noreferrer"
-                                                            >
-                                                                {emb.title}
-                                                            </a>
-                                                        ) : (
-                                                            <div className="dm-embed-title-text">{emb.title}</div>
-                                                        )
-                                                    )}
-                                                    {emb.description && (
-                                                        <div className="dm-embed-desc">{emb.description}</div>
-                                                    )}
-                                                    {emb.fields && emb.fields.length > 0 && (
-                                                        <div className="dm-embed-fields">
-                                                            {emb.fields.map((f, fIdx) => (
-                                                                <div key={fIdx}>
-                                                                    <div className="dm-embed-field-name">{f.name}</div>
-                                                                    <div className="dm-embed-field-val">{f.value}</div>
-                                                                </div>
-                                                            ))}
-                                                        </div>
-                                                    )}
-                                                    {emb.videoUrl ? (
-                                                        <video
-                                                            className="dm-media-video"
-                                                            src={emb.videoUrl}
-                                                            poster={emb.thumbnailUrl || emb.imageUrl}
-                                                            autoPlay={emb.isGifv}
-                                                            loop={emb.isGifv}
-                                                            muted={emb.isGifv}
-                                                            controls={!emb.isGifv}
-                                                            playsInline
-                                                        />
-                                                    ) : (emb.imageUrl || emb.thumbnailUrl) && (
-                                                        <img
-                                                            className="dm-media-img"
-                                                            src={emb.imageUrl || emb.thumbnailUrl}
-                                                            alt=""
-                                                        />
-                                                    )}
+                                        {m.forwarded && (
+                                            <div className="dm-forwarded-box">
+                                                <div className="dm-forwarded-header">
+                                                    <span>↪ Forwarded</span>
+                                                    {m.forwarded.timestamp && <span>• {m.forwarded.timestamp}</span>}
                                                 </div>
-                                            );
-                                        })}
+                                                {m.forwarded.content && <div>{m.forwarded.content}</div>}
+                                                {renderAttachmentsAndEmbeds(m.forwarded.attachments, m.forwarded.embeds)}
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             </div>
@@ -1205,7 +1353,7 @@ function FloatingDmDock() {
                     {replyingTo && (
                         <div className="dm-reply-banner">
                             <span className="dm-reply-banner-text">
-                                Replying to <strong>@{replyingTo.authorName}</strong>: {replyingTo.content || "[Media]"}
+                                Replying to <strong>@{replyingTo.authorName}</strong>: {replyingTo.content || (replyingTo.forwarded ? "[Forwarded message]" : "[Media]")}
                             </span>
                             <button
                                 type="button"
