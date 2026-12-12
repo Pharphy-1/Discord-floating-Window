@@ -34,9 +34,9 @@ const STYLES = `
     opacity: 1 !important;
     pointer-events: auto !important;
     -webkit-app-region: no-drag !important;
-    background-color: #5865f2 !important;
-    background: #5865f2 !important;
-    color: #ffffff !important;
+    background-color: var(--brand-500, #5865f2) !important;
+    background: var(--brand-500, #5865f2) !important;
+    color: var(--white, #ffffff) !important;
     border: none !important;
     border-radius: 6px !important;
     padding: 3px 10px !important;
@@ -49,8 +49,8 @@ const STYLES = `
 }
 
 .dm-toggle-btn:hover {
-    background-color: #4752c4 !important;
-    background: #4752c4 !important;
+    background-color: var(--brand-560, #4752c4) !important;
+    background: var(--brand-560, #4752c4) !important;
 }
 
 .dm-dock {
@@ -62,20 +62,23 @@ const STYLES = `
     max-width: 90vw !important;
     max-height: 90vh !important;
     resize: both !important;
-    background-color: #2b2d31 !important;
-    border: 1px solid #1e1f22 !important;
+    background-color: var(--background-primary, #313338) !important;
+    border: 1px solid var(--background-modifier-accent, #1e1f22) !important;
     border-radius: 10px !important;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+    box-shadow: var(--elevation-high, 0 8px 24px rgba(0, 0, 0, 0.5)) !important;
     z-index: 2147483647 !important;
     display: flex !important;
     flex-direction: column !important;
     overflow: hidden !important;
-    color: #dbdee1 !important;
+    color: var(--text-normal, #dbdee1) !important;
     font-family: var(--font-primary) !important;
+    backdrop-filter: blur(12px) !important;
 }
 
 .dm-header {
-    background-color: #1e1f22 !important;
+    position: relative !important;
+    background-color: var(--background-tertiary, #1e1f22) !important;
+    border-bottom: 1px solid var(--background-modifier-accent, rgba(255, 255, 255, 0.06)) !important;
     padding: 8px 12px !important;
     display: flex !important;
     align-items: center !important;
@@ -86,39 +89,132 @@ const STYLES = `
     font-weight: 600 !important;
     font-size: 13px !important;
     flex-shrink: 0 !important;
+    z-index: 20 !important;
 }
 
 .dm-header:active {
     cursor: grabbing !important;
 }
 
-.dm-header-left {
-    display: flex !important;
-    align-items: center !important;
-    gap: 8px !important;
+.dm-picker-wrapper {
+    position: relative !important;
     flex: 1 !important;
     min-width: 0 !important;
 }
 
-.dm-header-avatar {
-    width: 24px !important;
-    height: 24px !important;
+.dm-picker-trigger {
+    width: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    background-color: var(--background-secondary, #2b2d31) !important;
+    color: var(--header-primary, #f2f3f5) !important;
+    border: 1px solid var(--background-modifier-accent, rgba(255, 255, 255, 0.08)) !important;
+    border-radius: 6px !important;
+    padding: 4px 8px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    transition: background-color 0.12s ease, border-color 0.12s ease !important;
+}
+
+.dm-picker-trigger:hover {
+    background-color: var(--background-modifier-hover, rgba(255, 255, 255, 0.06)) !important;
+    border-color: var(--brand-500, #5865f2) !important;
+}
+
+.dm-picker-trigger-left {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    min-width: 0 !important;
+    flex: 1 !important;
+}
+
+.dm-picker-avatar {
+    width: 22px !important;
+    height: 22px !important;
     border-radius: 50% !important;
     object-fit: cover !important;
     flex-shrink: 0 !important;
-    background-color: #313338 !important;
+    background-color: var(--background-tertiary, #1e1f22) !important;
 }
 
-.dm-channel-select {
-    background-color: #2b2d31 !important;
-    color: #f2f3f5 !important;
-    border: 1px solid #3f4147 !important;
-    border-radius: 5px !important;
-    padding: 4px 6px !important;
-    font-size: 12px !important;
+.dm-picker-label {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    text-align: left !important;
+}
+
+.dm-picker-caret {
+    font-size: 10px !important;
+    color: var(--text-muted, #949ba4) !important;
+    flex-shrink: 0 !important;
+}
+
+.dm-picker-menu {
+    position: absolute !important;
+    top: calc(100% + 6px) !important;
+    left: 0 !important;
+    right: 0 !important;
+    max-height: 250px !important;
+    overflow-y: auto !important;
+    background-color: var(--background-floating, #18191c) !important;
+    border: 1px solid var(--background-modifier-accent, rgba(255, 255, 255, 0.1)) !important;
+    border-radius: 8px !important;
+    box-shadow: var(--elevation-high, 0 8px 20px rgba(0, 0, 0, 0.6)) !important;
+    padding: 4px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+    z-index: 100 !important;
+}
+
+.dm-picker-item {
     width: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 5px !important;
+    padding: 6px 8px !important;
+    color: var(--text-normal, #dbdee1) !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    cursor: pointer !important;
+    text-align: left !important;
+    transition: background-color 0.1s ease !important;
+}
+
+.dm-picker-item:hover {
+    background-color: var(--background-modifier-hover, rgba(255, 255, 255, 0.06)) !important;
+    color: var(--header-primary, #ffffff) !important;
+}
+
+.dm-picker-item-active {
+    background-color: var(--background-modifier-selected, rgba(88, 101, 242, 0.2)) !important;
+    color: var(--header-primary, #ffffff) !important;
+    font-weight: 600 !important;
+}
+
+.dm-picker-item-left {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
     min-width: 0 !important;
-    outline: none !important;
+    flex: 1 !important;
+}
+
+.dm-unread-dot {
+    width: 8px !important;
+    height: 8px !important;
+    border-radius: 50% !important;
+    background-color: var(--status-danger, #f23f43) !important;
+    flex-shrink: 0 !important;
 }
 
 .dm-messages {
@@ -131,20 +227,45 @@ const STYLES = `
 }
 
 .dm-msg {
-    background-color: #313338 !important;
+    position: relative !important;
+    background-color: var(--background-secondary, #2b2d31) !important;
     padding: 8px 10px !important;
     border-radius: 6px !important;
     font-size: 13px !important;
     line-height: 1.35 !important;
     word-break: break-word !important;
     display: flex !important;
-    align-items: flex-start !important;
-    gap: 8px !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+    transition: background-color 0.12s ease !important;
+}
+
+.dm-msg:hover {
+    background-color: var(--background-modifier-hover, rgba(255, 255, 255, 0.04)) !important;
 }
 
 .dm-msg-self {
-    background-color: #383a40 !important;
-    border-left: 3px solid #5865f2 !important;
+    background-color: var(--background-secondary-alt, #232428) !important;
+    border-left: 3px solid var(--brand-500, #5865f2) !important;
+}
+
+.dm-msg-reply-ref {
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    font-size: 11px !important;
+    color: var(--text-muted, #949ba4) !important;
+    padding-left: 4px !important;
+    border-left: 2px solid var(--interactive-muted, #4e5058) !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+
+.dm-msg-row {
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
 }
 
 .dm-msg-avatar {
@@ -154,7 +275,7 @@ const STYLES = `
     object-fit: cover !important;
     flex-shrink: 0 !important;
     margin-top: 2px !important;
-    background-color: #1e1f22 !important;
+    background-color: var(--background-tertiary, #1e1f22) !important;
 }
 
 .dm-msg-body {
@@ -164,25 +285,55 @@ const STYLES = `
 
 .dm-msg-meta {
     font-size: 11px !important;
-    color: #949ba4 !important;
+    color: var(--text-muted, #949ba4) !important;
     margin-bottom: 3px !important;
     display: flex !important;
+    align-items: center !important;
     justify-content: space-between !important;
     gap: 6px !important;
 }
 
+.dm-msg-meta-right {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-shrink: 0 !important;
+}
+
 .dm-msg-author {
     font-weight: 600 !important;
-    color: #f2f3f5 !important;
+    color: var(--header-primary, #f2f3f5) !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     white-space: nowrap !important;
 }
 
+.dm-reply-action-btn {
+    opacity: 0 !important;
+    background: var(--background-tertiary, #1e1f22) !important;
+    color: var(--interactive-normal, #b5bac1) !important;
+    border: 1px solid var(--background-modifier-accent, #3f4147) !important;
+    border-radius: 4px !important;
+    padding: 1px 5px !important;
+    font-size: 11px !important;
+    cursor: pointer !important;
+    line-height: 1.2 !important;
+    transition: opacity 0.12s ease, color 0.12s ease !important;
+}
+
+.dm-msg:hover .dm-reply-action-btn {
+    opacity: 1 !important;
+}
+
+.dm-reply-action-btn:hover {
+    color: var(--interactive-hover, #ffffff) !important;
+    background: var(--brand-500, #5865f2) !important;
+}
+
 .dm-embed {
     margin-top: 6px !important;
-    background-color: #2b2d31 !important;
-    border-left: 3px solid #5865f2 !important;
+    background-color: var(--background-tertiary, #1e1f22) !important;
+    border-left: 3px solid var(--brand-500, #5865f2) !important;
     border-radius: 4px !important;
     padding: 6px 8px !important;
     font-size: 12px !important;
@@ -194,22 +345,22 @@ const STYLES = `
 .dm-embed-author {
     font-size: 11px !important;
     font-weight: 600 !important;
-    color: #b5bac1 !important;
+    color: var(--header-secondary, #b5bac1) !important;
 }
 
 .dm-embed-title {
     font-weight: 600 !important;
-    color: #00a8fc !important;
+    color: var(--text-link, #00a8fc) !important;
     text-decoration: none !important;
 }
 
 .dm-embed-title-text {
     font-weight: 600 !important;
-    color: #f2f3f5 !important;
+    color: var(--header-primary, #f2f3f5) !important;
 }
 
 .dm-embed-desc {
-    color: #dbdee1 !important;
+    color: var(--text-normal, #dbdee1) !important;
     white-space: pre-wrap !important;
     line-height: 1.3 !important;
 }
@@ -223,12 +374,12 @@ const STYLES = `
 
 .dm-embed-field-name {
     font-weight: 600 !important;
-    color: #f2f3f5 !important;
+    color: var(--header-primary, #f2f3f5) !important;
     font-size: 11px !important;
 }
 
 .dm-embed-field-val {
-    color: #dbdee1 !important;
+    color: var(--text-normal, #dbdee1) !important;
     font-size: 11px !important;
     white-space: pre-wrap !important;
 }
@@ -245,34 +396,71 @@ const STYLES = `
 .dm-attachment-link {
     display: inline-block !important;
     margin-top: 4px !important;
-    color: #00a8fc !important;
+    color: var(--text-link, #00a8fc) !important;
     font-size: 12px !important;
     text-decoration: underline !important;
+}
+
+.dm-reply-banner {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    background-color: var(--background-secondary, #2b2d31) !important;
+    border-top: 1px solid var(--background-modifier-accent, #3f4147) !important;
+    padding: 5px 10px !important;
+    font-size: 11px !important;
+    color: var(--text-muted, #949ba4) !important;
+    flex-shrink: 0 !important;
+}
+
+.dm-reply-banner-text {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    flex: 1 !important;
+}
+
+.dm-reply-banner-text strong {
+    color: var(--header-primary, #f2f3f5) !important;
+}
+
+.dm-reply-cancel-btn {
+    background: none !important;
+    border: none !important;
+    color: var(--interactive-normal, #b5bac1) !important;
+    cursor: pointer !important;
+    font-size: 13px !important;
+    padding: 0 4px !important;
+    flex-shrink: 0 !important;
+}
+
+.dm-reply-cancel-btn:hover {
+    color: var(--interactive-hover, #ffffff) !important;
 }
 
 .dm-form {
     display: flex !important;
     padding: 8px 14px 8px 8px !important;
-    background-color: #1e1f22 !important;
+    background-color: var(--background-tertiary, #1e1f22) !important;
     gap: 6px !important;
     flex-shrink: 0 !important;
 }
 
 .dm-form input {
     flex: 1 !important;
-    background-color: #383a40 !important;
+    background-color: var(--channeltextarea-background, #383a40) !important;
     border: none !important;
     border-radius: 5px !important;
     padding: 8px 10px !important;
-    color: #f2f3f5 !important;
+    color: var(--text-normal, #f2f3f5) !important;
     font-size: 13px !important;
     outline: none !important;
     min-width: 0 !important;
 }
 
 .dm-form button {
-    background-color: #5865f2 !important;
-    color: white !important;
+    background-color: var(--brand-500, #5865f2) !important;
+    color: var(--white, #ffffff) !important;
     border: none !important;
     border-radius: 5px !important;
     padding: 0 12px !important;
@@ -282,7 +470,7 @@ const STYLES = `
 }
 
 .dm-form button:hover {
-    background-color: #4752c4 !important;
+    background-color: var(--brand-560, #4752c4) !important;
 }
 `;
 
@@ -312,6 +500,11 @@ interface SimpleAttachment {
     isImage: boolean;
 }
 
+interface SimpleReplyRef {
+    authorName: string;
+    content: string;
+}
+
 interface SimpleMessage {
     id: string;
     content: string;
@@ -321,6 +514,7 @@ interface SimpleMessage {
     timestamp: string;
     embeds: SimpleEmbed[];
     attachments: SimpleAttachment[];
+    replyRef?: SimpleReplyRef;
 }
 
 function getUserAvatarUrl(user: any): string {
@@ -354,16 +548,20 @@ function getChannelAvatarUrl(channel: any): string {
 
 function FloatingDmDock() {
     const [isOpen, setIsOpen] = React.useState<boolean>(() => Boolean(settings.store.defaultOpen));
+    const [dropdownOpen, setDropdownOpen] = React.useState(false);
     const [dmChannels, setDmChannels] = React.useState<any[]>([]);
     const [selectedChannelId, setSelectedChannelId] = React.useState<string | null>(null);
     const [messages, setMessages] = React.useState<SimpleMessage[]>([]);
     const [inputValue, setInputValue] = React.useState("");
+    const [replyingTo, setReplyingTo] = React.useState<SimpleMessage | null>(null);
     const [unreadMap, setUnreadMap] = React.useState<Record<string, boolean>>({});
 
     const [position, setPosition] = React.useState({ x: 76, y: 40 });
     const isDragging = React.useRef(false);
     const dragOffset = React.useRef({ x: 0, y: 0 });
     const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
+    const inputRef = React.useRef<HTMLInputElement | null>(null);
+    const pickerRef = React.useRef<HTMLDivElement | null>(null);
 
     const getChannelLabel = (channel: any) => {
         if (!channel) return "Unknown DM";
@@ -410,10 +608,12 @@ function FloatingDmDock() {
         try {
             const msgCollection = MessageStore?.getMessages?.(channelId);
             if (!msgCollection) return;
-            const arr: SimpleMessage[] = msgCollection.toArray().slice(-30).map((m: any) => {
+            const rawArr = msgCollection.toArray().slice(-30);
+
+            const arr: SimpleMessage[] = rawArr.map((m: any) => {
                 const storeUser = UserStore?.getUser?.(m.author?.id) || m.author;
                 const embeds: SimpleEmbed[] = (m.embeds || []).map((e: any) => {
-                    let hexColor = "#5865f2";
+                    let hexColor = "";
                     if (typeof e.color === "number") {
                         hexColor = `#${e.color.toString(16).padStart(6, "0")}`;
                     } else if (typeof e.color === "string" && e.color.startsWith("#")) {
@@ -450,6 +650,24 @@ function FloatingDmDock() {
                     };
                 });
 
+                let replyRef: SimpleReplyRef | undefined;
+                const refId = m.messageReference?.message_id || m.message_reference?.message_id;
+                if (refId) {
+                    const referencedMsg = MessageStore?.getMessage?.(channelId, refId) || rawArr.find((x: any) => x.id === refId);
+                    if (referencedMsg) {
+                        const refUser = UserStore?.getUser?.(referencedMsg.author?.id) || referencedMsg.author;
+                        replyRef = {
+                            authorName: refUser?.globalName || refUser?.username || "User",
+                            content: referencedMsg.content || (referencedMsg.attachments?.length ? "[Attachment]" : "[Embed]"),
+                        };
+                    } else {
+                        replyRef = {
+                            authorName: "Original message",
+                            content: "Click to view in Discord",
+                        };
+                    }
+                }
+
                 return {
                     id: m.id,
                     content: m.content || "",
@@ -459,6 +677,7 @@ function FloatingDmDock() {
                     timestamp: new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
                     embeds,
                     attachments,
+                    replyRef,
                 };
             });
             setMessages(arr);
@@ -492,6 +711,7 @@ function FloatingDmDock() {
     }, [selectedChannelId]);
 
     React.useEffect(() => {
+        setReplyingTo(null);
         if (selectedChannelId && isOpen) {
             loadMessages(selectedChannelId);
             setUnreadMap(prev => ({ ...prev, [selectedChannelId]: false }));
@@ -502,20 +722,42 @@ function FloatingDmDock() {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }, [messages]);
 
+    React.useEffect(() => {
+        if (!dropdownOpen) return;
+        const handleOutsideClick = (e: MouseEvent) => {
+            if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
+                setDropdownOpen(false);
+            }
+        };
+        document.addEventListener("mousedown", handleOutsideClick);
+        return () => document.removeEventListener("mousedown", handleOutsideClick);
+    }, [dropdownOpen]);
+
     const handleSend = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!inputValue.trim() || !selectedChannelId) return;
 
         const text = inputValue.trim();
+        const targetReply = replyingTo;
         setInputValue("");
+        setReplyingTo(null);
+
+        const body: Record<string, any> = {
+            content: text,
+            nonce: Date.now().toString(),
+        };
+
+        if (targetReply) {
+            body.message_reference = {
+                channel_id: selectedChannelId,
+                message_id: targetReply.id,
+            };
+        }
 
         try {
             await RestAPI.post({
                 url: `/channels/${selectedChannelId}/messages`,
-                body: {
-                    content: text,
-                    nonce: Date.now().toString(),
-                },
+                body,
             });
         } catch (err) {
             console.error("[FloatingDmDock] Failed to send DM:", err);
@@ -551,6 +793,11 @@ function FloatingDmDock() {
         };
     }, []);
 
+    const startReply = (msg: SimpleMessage) => {
+        setReplyingTo(msg);
+        inputRef.current?.focus();
+    };
+
     const currentUserId = UserStore?.getCurrentUser?.()?.id;
     const hasUnread = Object.values(unreadMap).some(Boolean);
     const activeChannel = dmChannels.find(c => c.id === selectedChannelId);
@@ -571,32 +818,68 @@ function FloatingDmDock() {
                     style={{ left: `${position.x}px`, top: `${position.y}px` }}
                 >
                     <div className="dm-header" onMouseDown={handleMouseDown}>
-                        <div className="dm-header-left">
-                            <img
-                                className="dm-header-avatar"
-                                src={getChannelAvatarUrl(activeChannel)}
-                                alt=""
-                            />
-                            <select
-                                className="dm-channel-select"
-                                value={selectedChannelId || ""}
-                                onChange={e => setSelectedChannelId(e.target.value)}
-                                onMouseDown={e => e.stopPropagation()}
+                        <div
+                            className="dm-picker-wrapper"
+                            ref={pickerRef}
+                            onMouseDown={e => e.stopPropagation()}
+                        >
+                            <button
+                                type="button"
+                                className="dm-picker-trigger"
+                                onClick={() => setDropdownOpen(prev => !prev)}
                             >
-                                {dmChannels.map(ch => (
-                                    <option key={ch.id} value={ch.id}>
-                                        {unreadMap[ch.id] ? "● " : ""}
-                                        {getChannelLabel(ch)}
-                                    </option>
-                                ))}
-                            </select>
+                                <div className="dm-picker-trigger-left">
+                                    <img
+                                        className="dm-picker-avatar"
+                                        src={getChannelAvatarUrl(activeChannel)}
+                                        alt=""
+                                    />
+                                    <span className="dm-picker-label">
+                                        {getChannelLabel(activeChannel)}
+                                    </span>
+                                </div>
+                                <span className="dm-picker-caret">{dropdownOpen ? "▲" : "▼"}</span>
+                            </button>
+
+                            {dropdownOpen && (
+                                <div className="dm-picker-menu">
+                                    {dmChannels.map(ch => {
+                                        const isSelected = ch.id === selectedChannelId;
+                                        return (
+                                            <button
+                                                key={ch.id}
+                                                type="button"
+                                                className={`dm-picker-item ${isSelected ? "dm-picker-item-active" : ""}`}
+                                                onClick={() => {
+                                                    setSelectedChannelId(ch.id);
+                                                    setDropdownOpen(false);
+                                                }}
+                                            >
+                                                <div className="dm-picker-item-left">
+                                                    <img
+                                                        className="dm-picker-avatar"
+                                                        src={getChannelAvatarUrl(ch)}
+                                                        alt=""
+                                                    />
+                                                    <span className="dm-picker-label">
+                                                        {getChannelLabel(ch)}
+                                                    </span>
+                                                </div>
+                                                {unreadMap[ch.id] && <span className="dm-unread-dot" />}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
                         </div>
+
                         <button
                             onClick={() => setIsOpen(false)}
+                            onMouseDown={e => e.stopPropagation()}
                             style={{
                                 background: "none",
                                 border: "none",
-                                color: "#b5bac1",
+                                color: "var(--interactive-normal, #b5bac1)",
                                 cursor: "pointer",
                                 fontSize: "16px",
                                 flexShrink: 0,
@@ -612,92 +895,129 @@ function FloatingDmDock() {
                                 key={m.id}
                                 className={`dm-msg ${m.authorId === currentUserId ? "dm-msg-self" : ""}`}
                             >
-                                <img
-                                    className="dm-msg-avatar"
-                                    src={m.authorAvatar}
-                                    alt={m.authorName}
-                                />
-                                <div className="dm-msg-body">
-                                    <div className="dm-msg-meta">
-                                        <span className="dm-msg-author">{m.authorName}</span>
-                                        <span>{m.timestamp}</span>
+                                {m.replyRef && (
+                                    <div className="dm-msg-reply-ref">
+                                        <span>↳</span>
+                                        <strong>@{m.replyRef.authorName}:</strong>
+                                        <span>{m.replyRef.content}</span>
                                     </div>
+                                )}
 
-                                    {m.content && <div>{m.content}</div>}
-
-                                    {m.attachments.map(att =>
-                                        att.isImage ? (
-                                            <a key={att.id} href={att.url} target="_blank" rel="noreferrer">
-                                                <img className="dm-media-img" src={att.url} alt={att.filename} />
-                                            </a>
-                                        ) : (
-                                            <a
-                                                key={att.id}
-                                                className="dm-attachment-link"
-                                                href={att.url}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                            >
-                                                📎 {att.filename}
-                                            </a>
-                                        )
-                                    )}
-
-                                    {m.embeds.map((emb, idx) => (
-                                        <div
-                                            key={idx}
-                                            className="dm-embed"
-                                            style={{ borderLeftColor: emb.color || "#5865f2" }}
-                                        >
-                                            {emb.authorName && (
-                                                <div className="dm-embed-author">{emb.authorName}</div>
-                                            )}
-                                            {emb.title && (
-                                                emb.url ? (
-                                                    <a
-                                                        className="dm-embed-title"
-                                                        href={emb.url}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                    >
-                                                        {emb.title}
-                                                    </a>
-                                                ) : (
-                                                    <div className="dm-embed-title-text">{emb.title}</div>
-                                                )
-                                            )}
-                                            {emb.description && (
-                                                <div className="dm-embed-desc">{emb.description}</div>
-                                            )}
-                                            {emb.fields && emb.fields.length > 0 && (
-                                                <div className="dm-embed-fields">
-                                                    {emb.fields.map((f, fIdx) => (
-                                                        <div key={fIdx}>
-                                                            <div className="dm-embed-field-name">{f.name}</div>
-                                                            <div className="dm-embed-field-val">{f.value}</div>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            )}
-                                            {(emb.imageUrl || emb.thumbnailUrl) && (
-                                                <img
-                                                    className="dm-media-img"
-                                                    src={emb.imageUrl || emb.thumbnailUrl}
-                                                    alt=""
-                                                />
-                                            )}
+                                <div className="dm-msg-row">
+                                    <img
+                                        className="dm-msg-avatar"
+                                        src={m.authorAvatar}
+                                        alt={m.authorName}
+                                    />
+                                    <div className="dm-msg-body">
+                                        <div className="dm-msg-meta">
+                                            <span className="dm-msg-author">{m.authorName}</span>
+                                            <div className="dm-msg-meta-right">
+                                                <button
+                                                    type="button"
+                                                    className="dm-reply-action-btn"
+                                                    title="Reply to message"
+                                                    onClick={() => startReply(m)}
+                                                >
+                                                    ↩ Reply
+                                                </button>
+                                                <span>{m.timestamp}</span>
+                                            </div>
                                         </div>
-                                    ))}
+
+                                        {m.content && <div>{m.content}</div>}
+
+                                        {m.attachments.map(att =>
+                                            att.isImage ? (
+                                                <a key={att.id} href={att.url} target="_blank" rel="noreferrer">
+                                                    <img className="dm-media-img" src={att.url} alt={att.filename} />
+                                                </a>
+                                            ) : (
+                                                <a
+                                                    key={att.id}
+                                                    className="dm-attachment-link"
+                                                    href={att.url}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                >
+                                                    📎 {att.filename}
+                                                </a>
+                                            )
+                                        )}
+
+                                        {m.embeds.map((emb, idx) => (
+                                            <div
+                                                key={idx}
+                                                className="dm-embed"
+                                                style={emb.color ? { borderLeftColor: emb.color } : undefined}
+                                            >
+                                                {emb.authorName && (
+                                                    <div className="dm-embed-author">{emb.authorName}</div>
+                                                )}
+                                                {emb.title && (
+                                                    emb.url ? (
+                                                        <a
+                                                            className="dm-embed-title"
+                                                            href={emb.url}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                        >
+                                                            {emb.title}
+                                                        </a>
+                                                    ) : (
+                                                        <div className="dm-embed-title-text">{emb.title}</div>
+                                                    )
+                                                )}
+                                                {emb.description && (
+                                                    <div className="dm-embed-desc">{emb.description}</div>
+                                                )}
+                                                {emb.fields && emb.fields.length > 0 && (
+                                                    <div className="dm-embed-fields">
+                                                        {emb.fields.map((f, fIdx) => (
+                                                            <div key={fIdx}>
+                                                                <div className="dm-embed-field-name">{f.name}</div>
+                                                                <div className="dm-embed-field-val">{f.value}</div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                                {(emb.imageUrl || emb.thumbnailUrl) && (
+                                                    <img
+                                                        className="dm-media-img"
+                                                        src={emb.imageUrl || emb.thumbnailUrl}
+                                                        alt=""
+                                                    />
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
                                 </div>
                             </div>
                         ))}
                         <div ref={messagesEndRef} />
                     </div>
 
+                    {replyingTo && (
+                        <div className="dm-reply-banner">
+                            <span className="dm-reply-banner-text">
+                                Replying to <strong>@{replyingTo.authorName}</strong>: {replyingTo.content || "[Attachment/Embed]"}
+                            </span>
+                            <button
+                                type="button"
+                                className="dm-reply-cancel-btn"
+                                title="Cancel reply"
+                                onClick={() => setReplyingTo(null)}
+                            >
+                                ✕
+                            </button>
+                        </div>
+                    )}
+
                     <form className="dm-form" onSubmit={handleSend}>
                         <input
+                            ref={inputRef}
                             type="text"
-                            placeholder="Message..."
+                            placeholder={replyingTo ? `Reply to @${replyingTo.authorName}...` : "Message..."}
                             value={inputValue}
                             onChange={e => setInputValue(e.target.value)}
                         />
