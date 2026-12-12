@@ -1,3 +1,289 @@
+/*
+ * Vencord, a Discord client mod
+ * Copyright (c) 2026 Vendicated and contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import { definePluginSettings } from "@api/Settings";
+import definePlugin, { OptionType } from "@utils/types";
+import { findByPropsLazy } from "@webpack";
+import {
+    ChannelStore,
+    FluxDispatcher,
+    MessageActions,
+    MessageStore,
+    React,
+    ReactDOM,
+    RestAPI,
+    UserStore,
+    useEffect,
+    useRef,
+    useState,
+} from "@webpack/common";
+
+const PrivateChannelSortStore = findByPropsLazy("getPrivateChannelIds");
+
+const STYLES = `
+.dm-toggle-btn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 9998;
+    background-color: #5865f2;
+    color: #ffffff;
+    border: none;
+    border-radius: 20px;
+    padding: 8px 16px;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    transition: background-color 0.15s ease;
+}
+
+.dm-toggle-btn:hover {
+    background-color: #4752c4;
+}
+
+.dm-dock {
+    position: fixed;
+    width: 340px;
+    height: 430px;
+    background-color: #2b2d31;
+    border: 1px solid #1e1f22;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: #dbdee1;
+    font-family: var(--font-primary);
+}
+
+.dm-header {
+    background-color: #1e1f22;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: grab;
+    user-select: none;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.dm-header:active {
+    cursor: grabbing;
+}
+
+.dm-channel-select {
+    background-color: #2b2d31;
+    color: #f2f3f5;
+    border: 1px solid #3f4147;
+    border-radius: 5px;
+    padding: 4px 6px;
+    font-size: 12px;
+    max-width: 195px;
+    outline: none;
+}
+
+.dm-messages {
+    flex: 1;
+    padding: 10px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dm-msg {
+    background-color: #313338;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+.dm-msg-self {
+    background-color: #383a40;
+    border-left: 3px solid #5865f2;
+}
+
+.dm-msg-meta {
+    font-size: 11px;
+    color: #949ba4;
+    margin-bottom: 2px;
+    display: flex;
+    justify-content: space-between;
+}
+
+.dm-form {
+    display: flex;
+    padding: 8px;
+    background-color: #1e1f22;
+    gap: 6px;
+}
+
+.dm-form input {
+    flex: 1;
+    background-color: #383a40;
+    border: none;
+    border-radius: 5px;
+    padding: 8px 10px;
+    color: #f2f3f5;
+    font-size: 13px;
+    outline: none;
+}
+
+.dm-form button {
+    background-color: #5865f2;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    padding: 0 12px;
+    font-weight: 600;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.dm-form button:hover {
+    background-color: #4752c4;
+}
+`;
+
+const settings = definePluginSettings({
+    defaultOpen: {
+        type: OptionType.BOOLEAN,
+        description: "Open the floating DM dock automatically on startup",
+        default: false,
+    },
+});
+
+interface SimpleMessage {
+    id: string;
+    content: string;
+    authorId: string;
+    authorName: string;
+    timestamp: string;
+}
+
+function FloatingDmDock() {
+    const [isOpen, setIsOpen] = useState(settings.store.defaultOpen);
+    const [dmChannels, setDmChannels] = useState<any[]>([]);
+    const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
+    const [messages, setMessages] = useState<SimpleMessage[]>([]);
+    const [inputValue, setInputValue] = useState("");
+    const [unreadMap, setUnreadMap] = useState<Record<string, boolean>>({});
+
+    const [position, setPosition] = useState({ x: window.innerWidth - 360, y: window.innerHeight - 480 });
+    const isDragging = useRef(false);
+    const dragOffset = useRef({ x: 0, y: 0 });
+    const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+    const getChannelLabel = (channel: any) => {
+        if (!channel) return "Unknown DM";
+        if (channel.name) return channel.name;
+        const currentUserId = UserStore.getCurrentUser()?.id;
+        const recipientIds: string[] = channel.recipients || [];
+        const names = recipientIds
+            .filter(id => id !== currentUserId)
+            .map(id => {
+                const u = UserStore.getUser(id);
+                return u ? (u.globalName || u.username) : "User";
+            });
+        return names.join(", ") || "Direct Message";
+    };
+
+    const refreshChannels = () => {
+        const ids: string[] = PrivateChannelSortStore?.getPrivateChannelIds?.() || [];
+        const channels = ids
+            .map(id => ChannelStore.getChannel(id))
+            .filter(c => c && (c.type === 1 || c.type === 3));
+        setDmChannels(channels);
+        if (!selectedChannelId && channels.length > 0) {
+            setSelectedChannelId(channels[0].id);
+        }
+    };
+
+    const loadMessages = async (channelId: string) => {
+        const cached = MessageStore.getMessages(channelId);
+        if (!cached || cached.length === 0) {
+            await MessageActions.fetchMessages({ channelId, limit: 25 });
+        }
+        syncMessagesFromStore(channelId);
+    };
+
+    const syncMessagesFromStore = (channelId: string) => {
+        const msgCollection = MessageStore.getMessages(channelId);
+        if (!msgCollection) return;
+        const arr = msgCollection.toArray().slice(-30).map((m: any) => ({
+            id: m.id,
+            content: m.content || (m.attachments?.length ? "[Attachment]" : "[Embed]"),
+            authorId: m.author.id,
+            authorName: m.author.globalName || m.author.username,
+            timestamp: new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        }));
+        setMessages(arr);
+    };
+
+    useEffect(() => {
+        refreshChannels();
+
+        const onMessageCreate = (event: any) => {
+            const msg = event.message;
+            if (!msg) return;
+            const channel = ChannelStore.getChannel(msg.channel_id);
+            if (!channel || (channel.type !== 1 && channel.type !== 3)) return;
+
+            refreshChannels();
+
+            if (msg.channel_id === selectedChannelId) {
+                syncMessagesFromStore(msg.channel_id);
+            } else {
+                setUnreadMap(prev => ({ ...prev, [msg.channel_id]: true }));
+            }
+        };
+
+        FluxDispatcher.subscribe("MESSAGE_CREATE", onMessageCreate);
+        return () => {
+            FluxDispatcher.unsubscribe("MESSAGE_CREATE", onMessageCreate);
+        };
+    }, [selectedChannelId]);
+
+    useEffect(() => {
+        if (selectedChannelId && isOpen) {
+            loadMessages(selectedChannelId);
+            setUnreadMap(prev => ({ ...prev, [selectedChannelId]: false }));
+        }
+    }, [selectedChannelId, isOpen]);
+
+    useEffect(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, [messages]);
+
+    const handleSend = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!inputValue.trim() || !selectedChannelId) return;
+
+        const text = inputValue.trim();
+        setInputValue("");
+
+        try {
+            await RestAPI.post({
+                url: `/channels/${selectedChannelId}/messages`,
+                body: {
+                    content: text,
+                    nonce: Date.now().toString(),
+                },
+            });
+        } catch (err) {
+            console.error("[FloatingDmDock] Failed to send DM:", err);
+        }
+    };
+
     const handleMouseDown = (e: React.MouseEvent) => {
         isDragging.current = true;
         dragOffset.current = {
