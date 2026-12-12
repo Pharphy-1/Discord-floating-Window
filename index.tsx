@@ -23,15 +23,15 @@ const PrivateChannelSortStore = findByPropsLazy("getPrivateChannelIds");
 const ReactDOMClientLazy = findByPropsLazy("createRoot", "hydrateRoot");
 
 const PURE_MEDIA_URL_REGEX = new RegExp(
-    "^https?:\(//\S+\\.\)(?:gifv?|mp4|webm|mov|png|jpe?g|webp)(?:\\?\(\S*\))?\(\vert{}^https?://(?:tenor\\.com\vert{}media\\.tenor\\.com\vert{}giphy\\.com\vert{}media\\.giphy\\.com\vert{}i\\.giphy\\.com\vert{}cdn\\.discordapp\\.com\vert{}media\\.discordapp\\.net)/\S+\)",
+    "^https?://\\S+\\.(?:gifv?|mp4|webm|mov|png|jpe?g|webp)(?:\\?\\S*)?$|^https?://(?:tenor\\.com|media\\.tenor\\.com|giphy\\.com|media\\.giphy\\.com|i\\.giphy\\.com|cdn\\.discordapp\\.com|media\\.discordapp\\.net)/\\S+$",
     "i"
 );
-const VIDEO_EXT_REGEX = new RegExp("\\.(mp4|webm|mov|m4v)(\\?|\$)", "i");
-const IMAGE_EXT_REGEX = new RegExp("\\.(png|jpe?g|gif|webp)(\\?|\$)", "i");
-const HEX_6_REGEX = new RegExp("^[0-9a-fA-F]{6}\$");
-const HEX_3_REGEX = new RegExp("^[0-9a-fA-F]{3}\$");
+const VIDEO_EXT_REGEX = new RegExp("\\.(mp4|webm|mov|m4v)(\\?|$)", "i");
+const IMAGE_EXT_REGEX = new RegExp("\\.(png|jpe?g|gif|webp)(\\?|$)", "i");
+const HEX_6_REGEX = new RegExp("^[0-9a-fA-F]{6}$");
+const HEX_3_REGEX = new RegExp("^[0-9a-fA-F]{3}$");
 const MENTION_SPLIT_REGEX = new RegExp("(<@!?\\d+>)", "g");
-const MENTION_MATCH_REGEX = new RegExp("^<@!?(\\d+)>\$");
+const MENTION_MATCH_REGEX = new RegExp("^<@!?(\\d+)>$");
 
 const STYLES = `
 .dm-toggle-btn {
@@ -1627,7 +1627,6 @@ function FloatingDmDock() {
                                                 markChannelAsRead(ch.id);
                                             },
                                         },
-Use code with caution.
                                 React.createElement(
                                     "div",
                                     { className: "dm-picker-item-left" },
