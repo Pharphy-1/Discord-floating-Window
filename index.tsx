@@ -275,6 +275,14 @@ const STYLES = `
     gap: 8px !important;
 }
 
+.dm-empty-state {
+    margin: auto !important;
+    text-align: center !important;
+    color: var(--text-muted, #949ba4) !important;
+    font-size: 12px !important;
+    padding: 16px !important;
+}
+
 .dm-msg {
     position: relative !important;
     background-color: rgba(30, 31, 34, var(--dm-bubble-alpha, 0.8)) !important;
@@ -966,6 +974,7 @@ function FloatingDmDock() {
     const [dmChannels, setDmChannels] = React.useState<any[]>([]);
     const [selectedChannelId, setSelectedChannelId] = React.useState<string | null>(null);
     const [messages, setMessages] = React.useState<SimpleMessage[]>([]);
+    const [isLoadingMessages, setIsLoadingMessages] = React.useState(false);
     const [inputValue, setInputValue] = React.useState("");
     const [replyingTo, setReplyingTo] = React.useState<SimpleMessage | null>(null);
     const [unreadMap, setUnreadMap] = React.useState<Record<string, boolean>>({});
@@ -1058,122 +1067,151 @@ function FloatingDmDock() {
         }
     };
 
-    const loadMessages = async (channelId: string) => {
-        try {
-            const cached = MessageStore?.getMessages?.(channelId);
-            const cachedList = typeof cached?.toArray === "function" ? cached.toArray() : (cached?._array || []);
-            if (!cachedList || cachedList.length === 0) {
-                await MessageActions?.fetchMessages?.({ channelId, limit: 25 });
+    const formatRawMessages = (channelId: string, rawList: any[]): SimpleMessage[] => {
+        const recent = rawList.slice(-30);
+        const arr: SimpleMessage[] = [];
+
+        for (const m of recent) {
+            if (!m) continue;
+            try {
+                const storeUser = UserStore?.getUser?.(m.author?.id) || m.author;
+                const embeds = parseEmbeds(m.embeds);
+                const attachments = parseAttachments(m.attachments);
+
+                let forwarded: SimpleForwardedSnapshot | undefined;
+                const snapshots = m.messageSnapshots || m.message_snapshots;
+                const refObj = m.messageReference || m.message_reference;
+                const isForwardRef = refObj?.type === 1;
+
+                if (Array.isArray(snapshots) && snapshots.length > 0) {
+                    const snapMsg = snapshots[0]?.message || snapshots[0];
+                    if (snapMsg) {
+                        const snapEmbeds = parseEmbeds(snapMsg.embeds);
+                        const snapAttachments = parseAttachments(snapMsg.attachments);
+                        const rawSnapContent = (snapMsg.content || "").trim();
+                        const snapHasMedia =
+                            snapEmbeds.some(e => e.videoUrl || e.imageUrl || e.thumbnailUrl) ||
+                            snapAttachments.some(a => a.isImage || a.isVideo);
+                        const hideSnapUrl = snapHasMedia && PURE_MEDIA_URL_REGEX.test(rawSnapContent);
+
+                        forwarded = {
+                            content: hideSnapUrl ? "" : (snapMsg.content || ""),
+                            timestamp: snapMsg.timestamp
+                                ? new Date(snapMsg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                                : undefined,
+                            embeds: snapEmbeds,
+                            attachments: snapAttachments,
+                        };
+                    }
+                } else if (isForwardRef) {
+                    forwarded = {
+                        content: "[Forwarded message]",
+                        embeds: [],
+                        attachments: [],
+                    };
+                }
+
+                let replyRef: SimpleReplyRef | undefined;
+                const refId = refObj?.message_id;
+                if (refId && !isForwardRef && !forwarded) {
+                    const referencedMsg =
+                        m.referenced_message ||
+                        MessageStore?.getMessage?.(channelId, refId) ||
+                        recent.find((x: any) => x?.id === refId);
+                    if (referencedMsg) {
+                        const refUser = UserStore?.getUser?.(referencedMsg.author?.id) || referencedMsg.author;
+                        replyRef = {
+                            authorName: refUser?.globalName || refUser?.username || "User",
+                            content: referencedMsg.content || (referencedMsg.attachments?.length ? "[Attachment]" : "[GIF/Embed]"),
+                        };
+                    } else {
+                        replyRef = {
+                            authorName: "Original message",
+                            content: "Click to view in Discord",
+                        };
+                    }
+                }
+
+                const trimmedContent = (m.content || "").trim();
+                const hasPlayableMedia =
+                    embeds.some(e => e.videoUrl || e.imageUrl || e.thumbnailUrl) ||
+                    attachments.some(a => a.isImage || a.isVideo);
+                const hideRawUrlText = hasPlayableMedia && PURE_MEDIA_URL_REGEX.test(trimmedContent);
+
+                arr.push({
+                    id: m.id,
+                    content: hideRawUrlText ? "" : (m.content || ""),
+                    authorId: m.author?.id || "",
+                    authorName: storeUser?.globalName || storeUser?.username || "User",
+                    authorAvatar: getUserAvatarUrl(storeUser),
+                    timestamp: m.timestamp
+                        ? new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                        : "",
+                    embeds,
+                    attachments,
+                    forwarded,
+                    replyRef,
+                });
+            } catch (msgErr) {
+                console.error("[FloatingDmDock] Skipping malformed message:", msgErr, m);
             }
-            syncMessagesFromStore(channelId);
-            markChannelAsRead(channelId);
-        } catch (e) {
-            console.error("[FloatingDmDock] loadMessages error:", e);
         }
+
+        return arr;
+    };
+
+    const getStoreMessagesArray = (channelId: string): any[] => {
+        const msgCollection = MessageStore?.getMessages?.(channelId);
+        if (!msgCollection) return [];
+        if (typeof msgCollection.toArray === "function") return msgCollection.toArray();
+        if (Array.isArray(msgCollection._array)) return msgCollection._array;
+        if (Array.isArray(msgCollection)) return msgCollection;
+        return [];
     };
 
     const syncMessagesFromStore = (channelId: string) => {
         try {
-            const msgCollection = MessageStore?.getMessages?.(channelId);
-            if (!msgCollection) return;
+            const rawList = getStoreMessagesArray(channelId);
+            if (rawList.length > 0) {
+                setMessages(formatRawMessages(channelId, rawList));
+            }
+        } catch (e) {
+            console.error("[FloatingDmDock] syncMessagesFromStore error:", e);
+        }
+    };
 
-            const allMsgs: any[] = typeof msgCollection.toArray === "function"
-                ? msgCollection.toArray()
-                : Array.isArray(msgCollection._array)
-                    ? msgCollection._array
-                    : Array.isArray(msgCollection)
-                        ? msgCollection
-                        : [];
+    const loadMessages = async (channelId: string) => {
+        const existing = getStoreMessagesArray(channelId);
+        if (existing.length > 0) {
+            setMessages(formatRawMessages(channelId, existing));
+            markChannelAsRead(channelId);
+            return;
+        }
 
-            const rawArr = allMsgs.slice(-30);
-            const arr: SimpleMessage[] = [];
-
-            for (const m of rawArr) {
-                if (!m) continue;
-                try {
-                    const storeUser = UserStore?.getUser?.(m.author?.id) || m.author;
-                    const embeds = parseEmbeds(m.embeds);
-                    const attachments = parseAttachments(m.attachments);
-
-                    let forwarded: SimpleForwardedSnapshot | undefined;
-                    const snapshots = m.messageSnapshots || m.message_snapshots;
-                    const refObj = m.messageReference || m.message_reference;
-                    const isForwardRef = refObj?.type === 1;
-
-                    if (Array.isArray(snapshots) && snapshots.length > 0) {
-                        const snapMsg = snapshots[0]?.message || snapshots[0];
-                        if (snapMsg) {
-                            const snapEmbeds = parseEmbeds(snapMsg.embeds);
-                            const snapAttachments = parseAttachments(snapMsg.attachments);
-                            const rawSnapContent = (snapMsg.content || "").trim();
-                            const snapHasMedia =
-                                snapEmbeds.some(e => e.videoUrl || e.imageUrl || e.thumbnailUrl) ||
-                                snapAttachments.some(a => a.isImage || a.isVideo);
-                            const hideSnapUrl = snapHasMedia && PURE_MEDIA_URL_REGEX.test(rawSnapContent);
-
-                            forwarded = {
-                                content: hideSnapUrl ? "" : (snapMsg.content || ""),
-                                timestamp: snapMsg.timestamp
-                                    ? new Date(snapMsg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-                                    : undefined,
-                                embeds: snapEmbeds,
-                                attachments: snapAttachments,
-                            };
-                        }
-                    } else if (isForwardRef) {
-                        forwarded = {
-                            content: "[Forwarded message]",
-                            embeds: [],
-                            attachments: [],
-                        };
-                    }
-
-                    let replyRef: SimpleReplyRef | undefined;
-                    const refId = refObj?.message_id;
-                    if (refId && !isForwardRef && !forwarded) {
-                        const referencedMsg = MessageStore?.getMessage?.(channelId, refId) || rawArr.find((x: any) => x?.id === refId);
-                        if (referencedMsg) {
-                            const refUser = UserStore?.getUser?.(referencedMsg.author?.id) || referencedMsg.author;
-                            replyRef = {
-                                authorName: refUser?.globalName || refUser?.username || "User",
-                                content: referencedMsg.content || (referencedMsg.attachments?.length ? "[Attachment]" : "[GIF/Embed]"),
-                            };
-                        } else {
-                            replyRef = {
-                                authorName: "Original message",
-                                content: "Click to view in Discord",
-                            };
-                        }
-                    }
-
-                    const trimmedContent = (m.content || "").trim();
-                    const hasPlayableMedia =
-                        embeds.some(e => e.videoUrl || e.imageUrl || e.thumbnailUrl) ||
-                        attachments.some(a => a.isImage || a.isVideo);
-                    const hideRawUrlText = hasPlayableMedia && PURE_MEDIA_URL_REGEX.test(trimmedContent);
-
-                    arr.push({
-                        id: m.id,
-                        content: hideRawUrlText ? "" : (m.content || ""),
-                        authorId: m.author?.id || "",
-                        authorName: storeUser?.globalName || storeUser?.username || "User",
-                        authorAvatar: getUserAvatarUrl(storeUser),
-                        timestamp: m.timestamp
-                            ? new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-                            : "",
-                        embeds,
-                        attachments,
-                        forwarded,
-                        replyRef,
-                    });
-                } catch (msgErr) {
-                    console.error("[FloatingDmDock] Skipping malformed message:", msgErr, m);
+        setIsLoadingMessages(true);
+        try {
+            if (typeof MessageActions?.fetchMessages === "function") {
+                await MessageActions.fetchMessages({ channelId, limit: 30 });
+                const afterFetch = getStoreMessagesArray(channelId);
+                if (afterFetch.length > 0) {
+                    setMessages(formatRawMessages(channelId, afterFetch));
+                    markChannelAsRead(channelId);
+                    return;
                 }
             }
 
-            setMessages(arr);
+            const res = await RestAPI.get({
+                url: `/channels/${channelId}/messages`,
+                query: { limit: 30 },
+            });
+            const apiMsgs = Array.isArray(res?.body) ? [...res.body].reverse() : [];
+            setMessages(formatRawMessages(channelId, apiMsgs));
+            const lastId = apiMsgs[apiMsgs.length - 1]?.id;
+            markChannelAsRead(channelId, lastId);
         } catch (e) {
-            console.error("[FloatingDmDock] syncMessagesFromStore error:", e);
+            console.error("[FloatingDmDock] loadMessages error:", e);
+        } finally {
+            setIsLoadingMessages(false);
         }
     };
 
@@ -1192,7 +1230,16 @@ function FloatingDmDock() {
             const isFromOtherUser = msg.author?.id && msg.author.id !== myId;
 
             if (msg.channel_id === selectedChannelId) {
-                syncMessagesFromStore(msg.channel_id);
+                const storeArr = getStoreMessagesArray(msg.channel_id);
+                if (storeArr.length > 0) {
+                    setMessages(formatRawMessages(msg.channel_id, storeArr));
+                } else {
+                    setMessages(prev => {
+                        if (prev.some(m => m.id === msg.id)) return prev;
+                        return [...prev, ...formatRawMessages(msg.channel_id, [msg])].slice(-30);
+                    });
+                }
+
                 if (isOpen) {
                     markChannelAsRead(msg.channel_id, msg.id);
                 } else if (isFromOtherUser) {
@@ -1231,6 +1278,7 @@ function FloatingDmDock() {
 
     React.useEffect(() => {
         setReplyingTo(null);
+        setMessages([]);
         if (selectedChannelId && isOpen) {
             loadMessages(selectedChannelId);
         }
@@ -1284,10 +1332,16 @@ function FloatingDmDock() {
         }
 
         try {
-            await RestAPI.post({
+            const res = await RestAPI.post({
                 url: `/channels/${selectedChannelId}/messages`,
                 body,
             });
+            if (res?.body) {
+                setMessages(prev => {
+                    if (prev.some(m => m.id === res.body.id)) return prev;
+                    return [...prev, ...formatRawMessages(selectedChannelId, [res.body])].slice(-30);
+                });
+            }
         } catch (err) {
             console.error("[FloatingDmDock] Failed to send DM:", err);
         }
@@ -1447,6 +1501,12 @@ function FloatingDmDock() {
                     </div>
 
                     <div className="dm-messages">
+                        {messages.length === 0 && (
+                            <div className="dm-empty-state">
+                                {isLoadingMessages ? "Loading messages..." : "No messages found in this DM."}
+                            </div>
+                        )}
+
                         {messages.map(m => (
                             <div
                                 key={m.id}
