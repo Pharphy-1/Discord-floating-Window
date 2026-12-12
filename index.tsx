@@ -28,18 +28,20 @@ const ReactDOMClientLazy = findByPropsLazy("createRoot", "hydrateRoot");
 const STYLES = `
 .dm-toggle-btn {
     position: fixed;
-    bottom: 20px;
-    right: 20px;
+    top: 6px;
+    left: 82px;
     z-index: 9998;
+    -webkit-app-region: no-drag;
     background-color: #5865f2;
     color: #ffffff;
     border: none;
-    border-radius: 20px;
-    padding: 8px 16px;
+    border-radius: 6px;
+    padding: 4px 10px;
     font-weight: 600;
-    font-size: 13px;
+    font-size: 12px;
+    line-height: 16px;
     cursor: pointer;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
     transition: background-color 0.15s ease;
 }
 
@@ -180,7 +182,7 @@ function FloatingDmDock() {
     const [inputValue, setInputValue] = useState("");
     const [unreadMap, setUnreadMap] = useState<Record<string, boolean>>({});
 
-    const [position, setPosition] = useState({ x: window.innerWidth - 360, y: window.innerHeight - 480 });
+    const [position, setPosition] = useState({ x: 82, y: 40 });
     const isDragging = useRef(false);
     const dragOffset = useRef({ x: 0, y: 0 });
     const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -398,7 +400,7 @@ let root: any = null;
 export default definePlugin({
     name: "FloatingDmDock",
     description: "Adds a floating, draggable DM window (v2) so you can read and reply to DMs anywhere in Discord.",
-    authors: [{ name: "User", id: 0n }],
+    authors: [{ name: "Pharphy", id: 1269662489658785895n }],
     settings,
 
     start() {
