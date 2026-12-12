@@ -22,12 +22,14 @@ import * as WebpackCommon from "@webpack/common";
 const PrivateChannelSortStore = findByPropsLazy("getPrivateChannelIds");
 const ReactDOMClientLazy = findByPropsLazy("createRoot", "hydrateRoot");
 
+const PURE_MEDIA_URL_REGEX = /^https?:\/\/\S+\.(?:gifv?|mp4|webm|mov|png|jpe?g|webp)(?:\?\S*)?$|^https?:\/\/(?:tenor\.com|media\.tenor\.com|giphy\.com|media\.giphy\.com|i\.giphy\.com|cdn\.discordapp\.com|media\.discordapp\.net)\/\S+$/i;
+
 const STYLES = `
 .dm-toggle-btn {
     position: fixed !important;
     top: 6px !important;
     left: 76px !important;
-    z-index: 2147483647 !important;
+    z-index: 2147483646 !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -77,7 +79,7 @@ const STYLES = `
     border: 1px solid var(--background-modifier-accent, #1e1f22) !important;
     border-radius: 10px !important;
     box-shadow: var(--elevation-high, 0 8px 24px rgba(0, 0, 0, 0.5)) !important;
-    z-index: 2147483647 !important;
+    z-index: 2147483646 !important;
     display: flex !important;
     flex-direction: column !important;
     overflow: hidden !important;
@@ -464,6 +466,15 @@ const STYLES = `
     background-color: transparent !important;
 }
 
+.dm-media-img {
+    cursor: zoom-in !important;
+    transition: opacity 0.12s ease !important;
+}
+
+.dm-media-img:hover {
+    opacity: 0.92 !important;
+}
+
 .dm-attachment-link {
     display: inline-block !important;
     margin-top: 4px !important;
@@ -543,6 +554,86 @@ const STYLES = `
 .dm-form button:hover {
     background-color: var(--brand-560, #4752c4) !important;
 }
+
+.dm-lightbox-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 2147483647 !important;
+    background-color: rgba(0, 0, 0, 0.85) !important;
+    backdrop-filter: blur(6px) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 24px !important;
+    cursor: zoom-out !important;
+    animation: dmLightboxFadeIn 0.14s ease-out !important;
+}
+
+@keyframes dmLightboxFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.dm-lightbox-content {
+    position: relative !important;
+    max-width: 90vw !important;
+    max-height: 85vh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 10px !important;
+    cursor: default !important;
+}
+
+.dm-lightbox-img {
+    max-width: 90vw !important;
+    max-height: 80vh !important;
+    border-radius: 8px !important;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.75) !important;
+    object-fit: contain !important;
+}
+
+.dm-lightbox-footer {
+    display: flex !important;
+    align-items: center !important;
+    gap: 16px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+}
+
+.dm-lightbox-link {
+    color: var(--text-muted, #b5bac1) !important;
+    text-decoration: none !important;
+    transition: color 0.12s ease !important;
+}
+
+.dm-lightbox-link:hover {
+    color: var(--white, #ffffff) !important;
+    text-decoration: underline !important;
+}
+
+.dm-lightbox-close-btn {
+    position: fixed !important;
+    top: 20px !important;
+    right: 24px !important;
+    background-color: rgba(30, 31, 34, 0.85) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    border-radius: 50% !important;
+    width: 36px !important;
+    height: 36px !important;
+    font-size: 18px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    transition: background-color 0.12s ease !important;
+}
+
+.dm-lightbox-close-btn:hover {
+    background-color: var(--status-danger, #f23f43) !important;
+}
 `;
 
 const settings = definePluginSettings({
@@ -618,6 +709,11 @@ interface SimpleMessage {
     attachments: SimpleAttachment[];
     forwarded?: SimpleForwardedSnapshot;
     replyRef?: SimpleReplyRef;
+}
+
+interface LightboxMedia {
+    url: string;
+    alt?: string;
 }
 
 function getUserAvatarUrl(user: any): string {
@@ -717,7 +813,11 @@ function parseAttachments(rawAttachments: any[]): SimpleAttachment[] {
     });
 }
 
-function renderAttachmentsAndEmbeds(attachments: SimpleAttachment[], embeds: SimpleEmbed[]) {
+function renderAttachmentsAndEmbeds(
+    attachments: SimpleAttachment[],
+    embeds: SimpleEmbed[],
+    onOpenImage: (media: LightboxMedia) => void
+) {
     return (
         <>
             {attachments.map(att =>
@@ -731,9 +831,14 @@ function renderAttachmentsAndEmbeds(attachments: SimpleAttachment[], embeds: Sim
                         preload="metadata"
                     />
                 ) : att.isImage ? (
-                    <a key={att.id} href={att.url} target="_blank" rel="noreferrer">
-                        <img className="dm-media-img" src={att.url} alt={att.filename} />
-                    </a>
+                    <img
+                        key={att.id}
+                        className="dm-media-img"
+                        src={att.url}
+                        alt={att.filename}
+                        title="Click to enlarge"
+                        onClick={() => onOpenImage({ url: att.url, alt: att.filename })}
+                    />
                 ) : (
                     <a
                         key={att.id}
@@ -764,18 +869,23 @@ function renderAttachmentsAndEmbeds(attachments: SimpleAttachment[], embeds: Sim
                             />
                         );
                     }
-                    if (emb.imageUrl || emb.thumbnailUrl) {
+                    const mediaSrc = emb.imageUrl || emb.thumbnailUrl;
+                    if (mediaSrc) {
                         return (
                             <img
                                 key={idx}
                                 className="dm-media-img"
-                                src={emb.imageUrl || emb.thumbnailUrl}
-                                alt=""
+                                src={mediaSrc}
+                                alt={emb.title || "Image"}
+                                title="Click to enlarge"
+                                onClick={() => onOpenImage({ url: mediaSrc, alt: emb.title })}
                             />
                         );
                     }
                     return null;
                 }
+
+                const embedMediaSrc = emb.imageUrl || emb.thumbnailUrl;
 
                 return (
                     <div
@@ -817,18 +927,20 @@ function renderAttachmentsAndEmbeds(attachments: SimpleAttachment[], embeds: Sim
                             <video
                                 className="dm-media-video"
                                 src={emb.videoUrl}
-                                poster={emb.thumbnailUrl || emb.imageUrl}
+                                poster={embedMediaSrc}
                                 autoPlay={emb.isGifv}
                                 loop={emb.isGifv}
                                 muted={emb.isGifv}
                                 controls={!emb.isGifv}
                                 playsInline
                             />
-                        ) : (emb.imageUrl || emb.thumbnailUrl) && (
+                        ) : embedMediaSrc && (
                             <img
                                 className="dm-media-img"
-                                src={emb.imageUrl || emb.thumbnailUrl}
-                                alt=""
+                                src={embedMediaSrc}
+                                alt={emb.title || "Image"}
+                                title="Click to enlarge"
+                                onClick={() => onOpenImage({ url: embedMediaSrc, alt: emb.title })}
                             />
                         )}
                     </div>
@@ -847,6 +959,7 @@ function FloatingDmDock() {
     const [inputValue, setInputValue] = React.useState("");
     const [replyingTo, setReplyingTo] = React.useState<SimpleMessage | null>(null);
     const [unreadMap, setUnreadMap] = React.useState<Record<string, boolean>>({});
+    const [lightboxMedia, setLightboxMedia] = React.useState<LightboxMedia | null>(null);
 
     const [position, setPosition] = React.useState({ x: 76, y: 40 });
     const isDragging = React.useRef(false);
@@ -1109,6 +1222,17 @@ function FloatingDmDock() {
         return () => document.removeEventListener("mousedown", handleOutsideClick);
     }, [dropdownOpen]);
 
+    React.useEffect(() => {
+        if (!lightboxMedia) return;
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") {
+                setLightboxMedia(null);
+            }
+        };
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [lightboxMedia]);
+
     const handleSend = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!inputValue.trim() || !selectedChannelId) return;
@@ -1331,7 +1455,7 @@ function FloatingDmDock() {
 
                                         {m.content && <div>{m.content}</div>}
 
-                                        {renderAttachmentsAndEmbeds(m.attachments, m.embeds)}
+                                        {renderAttachmentsAndEmbeds(m.attachments, m.embeds, setLightboxMedia)}
 
                                         {m.forwarded && (
                                             <div className="dm-forwarded-box">
@@ -1340,7 +1464,7 @@ function FloatingDmDock() {
                                                     {m.forwarded.timestamp && <span>• {m.forwarded.timestamp}</span>}
                                                 </div>
                                                 {m.forwarded.content && <div>{m.forwarded.content}</div>}
-                                                {renderAttachmentsAndEmbeds(m.forwarded.attachments, m.forwarded.embeds)}
+                                                {renderAttachmentsAndEmbeds(m.forwarded.attachments, m.forwarded.embeds, setLightboxMedia)}
                                             </div>
                                         )}
                                     </div>
@@ -1376,6 +1500,42 @@ function FloatingDmDock() {
                         />
                         <button type="submit">Send</button>
                     </form>
+                </div>
+            )}
+
+            {lightboxMedia && (
+                <div
+                    className="dm-lightbox-overlay"
+                    onClick={() => setLightboxMedia(null)}
+                >
+                    <button
+                        type="button"
+                        className="dm-lightbox-close-btn"
+                        title="Close (Esc)"
+                        onClick={() => setLightboxMedia(null)}
+                    >
+                        ✕
+                    </button>
+                    <div
+                        className="dm-lightbox-content"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <img
+                            className="dm-lightbox-img"
+                            src={lightboxMedia.url}
+                            alt={lightboxMedia.alt || "Enlarged image"}
+                        />
+                        <div className="dm-lightbox-footer">
+                            <a
+                                className="dm-lightbox-link"
+                                href={lightboxMedia.url}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                Open Original
+                            </a>
+                        </div>
+                    </div>
                 </div>
             )}
         </>
