@@ -27,134 +27,142 @@ const ReactDOMClientLazy = findByPropsLazy("createRoot", "hydrateRoot");
 
 const STYLES = `
 .dm-toggle-btn {
-    position: fixed;
-    top: 4px;
-    right: 225px;
-    z-index: 99999;
-    -webkit-app-region: no-drag;
-    background-color: #5865f2;
-    color: #ffffff;
-    border: none;
-    border-radius: 6px;
-    padding: 3px 10px;
-    font-weight: 600;
-    font-size: 12px;
-    line-height: 16px;
-    cursor: pointer;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-    transition: background-color 0.15s ease;
+    position: fixed !important;
+    top: 6px !important;
+    right: 225px !important;
+    z-index: 999999 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    -webkit-app-region: no-drag !important;
+    background-color: #5865f2 !important;
+    background: #5865f2 !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 6px !important;
+    padding: 3px 10px !important;
+    font-weight: 600 !important;
+    font-size: 12px !important;
+    line-height: 16px !important;
+    cursor: pointer !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+    transition: background-color 0.15s ease !important;
 }
 
 .dm-toggle-btn:hover {
-    background-color: #4752c4;
+    background-color: #4752c4 !important;
+    background: #4752c4 !important;
 }
 
 .dm-dock {
-    position: fixed;
-    width: 340px;
-    height: 430px;
-    background-color: #2b2d31;
-    border: 1px solid #1e1f22;
-    border-radius: 10px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-    z-index: 99999;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    color: #dbdee1;
-    font-family: var(--font-primary);
+    position: fixed !important;
+    width: 340px !important;
+    height: 430px !important;
+    background-color: #2b2d31 !important;
+    border: 1px solid #1e1f22 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+    z-index: 999999 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    color: #dbdee1 !important;
+    font-family: var(--font-primary) !important;
 }
 
 .dm-header {
-    background-color: #1e1f22;
-    padding: 10px 12px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    cursor: grab;
-    user-select: none;
-    font-weight: 600;
-    font-size: 13px;
+    background-color: #1e1f22 !important;
+    padding: 10px 12px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    cursor: grab !important;
+    user-select: none !important;
+    font-weight: 600 !important;
+    font-size: 13px !important;
 }
 
 .dm-header:active {
-    cursor: grabbing;
+    cursor: grabbing !important;
 }
 
 .dm-channel-select {
-    background-color: #2b2d31;
-    color: #f2f3f5;
-    border: 1px solid #3f4147;
-    border-radius: 5px;
-    padding: 4px 6px;
-    font-size: 12px;
-    max-width: 195px;
-    outline: none;
+    background-color: #2b2d31 !important;
+    color: #f2f3f5 !important;
+    border: 1px solid #3f4147 !important;
+    border-radius: 5px !important;
+    padding: 4px 6px !important;
+    font-size: 12px !important;
+    max-width: 195px !important;
+    outline: none !important;
 }
 
 .dm-messages {
-    flex: 1;
-    padding: 10px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+    flex: 1 !important;
+    padding: 10px !important;
+    overflow-y: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
 }
 
 .dm-msg {
-    background-color: #313338;
-    padding: 6px 10px;
-    border-radius: 6px;
-    font-size: 13px;
-    line-height: 1.35;
-    word-break: break-word;
+    background-color: #313338 !important;
+    padding: 6px 10px !important;
+    border-radius: 6px !important;
+    font-size: 13px !important;
+    line-height: 1.35 !important;
+    word-break: break-word !important;
 }
 
 .dm-msg-self {
-    background-color: #383a40;
-    border-left: 3px solid #5865f2;
+    background-color: #383a40 !important;
+    border-left: 3px solid #5865f2 !important;
 }
 
 .dm-msg-meta {
-    font-size: 11px;
-    color: #949ba4;
-    margin-bottom: 2px;
-    display: flex;
-    justify-content: space-between;
+    font-size: 11px !important;
+    color: #949ba4 !important;
+    margin-bottom: 2px !important;
+    display: flex !important;
+    justify-content: space-between !important;
 }
 
 .dm-form {
-    display: flex;
-    padding: 8px;
-    background-color: #1e1f22;
-    gap: 6px;
+    display: flex !important;
+    padding: 8px !important;
+    background-color: #1e1f22 !important;
+    gap: 6px !important;
 }
 
 .dm-form input {
-    flex: 1;
-    background-color: #383a40;
-    border: none;
-    border-radius: 5px;
-    padding: 8px 10px;
-    color: #f2f3f5;
-    font-size: 13px;
-    outline: none;
+    flex: 1 !important;
+    background-color: #383a40 !important;
+    border: none !important;
+    border-radius: 5px !important;
+    padding: 8px 10px !important;
+    color: #f2f3f5 !important;
+    font-size: 13px !important;
+    outline: none !important;
 }
 
 .dm-form button {
-    background-color: #5865f2;
-    color: white;
-    border: none;
-    border-radius: 5px;
-    padding: 0 12px;
-    font-weight: 600;
-    font-size: 12px;
-    cursor: pointer;
+    background-color: #5865f2 !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 5px !important;
+    padding: 0 12px !important;
+    font-weight: 600 !important;
+    font-size: 12px !important;
+    cursor: pointer !important;
 }
 
 .dm-form button:hover {
-    background-color: #4752c4;
+    background-color: #4752c4 !important;
 }
 `;
 
