@@ -969,6 +969,16 @@ function renderAttachmentsAndEmbeds(
 }
 
 function FloatingDmDock() {
+    const {
+        backgroundImageUrl,
+        backgroundDimOpacity,
+        messageBubbleOpacity,
+    } = settings.use([
+        "backgroundImageUrl",
+        "backgroundDimOpacity",
+        "messageBubbleOpacity",
+    ]);
+
     const [isOpen, setIsOpen] = React.useState<boolean>(() => Boolean(settings.store.defaultOpen));
     const [dropdownOpen, setDropdownOpen] = React.useState(false);
     const [dmChannels, setDmChannels] = React.useState<any[]>([]);
@@ -1385,12 +1395,12 @@ function FloatingDmDock() {
     const hasUnread = Object.values(unreadMap).some(Boolean);
     const activeChannel = dmChannels.find(c => c.id === selectedChannelId);
 
-    const bgUrl = (settings.store.backgroundImageUrl || "").trim();
-    const dimOpacity = typeof settings.store.backgroundDimOpacity === "number"
-        ? Math.max(0, Math.min(0.95, settings.store.backgroundDimOpacity))
+    const bgUrl = (backgroundImageUrl || "").trim();
+    const dimOpacity = typeof backgroundDimOpacity === "number"
+        ? Math.max(0, Math.min(0.95, backgroundDimOpacity))
         : 0.65;
-    const bubbleAlpha = typeof settings.store.messageBubbleOpacity === "number"
-        ? Math.max(0, Math.min(1, settings.store.messageBubbleOpacity))
+    const bubbleAlpha = typeof messageBubbleOpacity === "number"
+        ? Math.max(0, Math.min(1, messageBubbleOpacity))
         : 0.8;
 
     const dockStyle: React.CSSProperties & Record<string, string> = {
