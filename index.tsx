@@ -7,22 +7,23 @@
 import { definePluginSettings } from "@api/Settings";
 import definePlugin, { OptionType } from "@utils/types";
 import { findByPropsLazy } from "@webpack";
-import {
+import * as WebpackCommon from "@webpack/common";
+
+const {
     ChannelStore,
-    createRoot,
     FluxDispatcher,
     MessageActions,
     MessageStore,
     React,
-    ReactDOM,
     RestAPI,
     UserStore,
     useEffect,
     useRef,
     useState,
-} from "@webpack/common";
+} = WebpackCommon;
 
 const PrivateChannelSortStore = findByPropsLazy("getPrivateChannelIds");
+const ReactDOMClientLazy = findByPropsLazy("createRoot", "hydrateRoot");
 
 const STYLES = `
 .dm-toggle-btn {
@@ -396,7 +397,7 @@ let root: any = null;
 
 export default definePlugin({
     name: "FloatingDmDock",
-    description: "Adds a floating, draggable DM window so you can read and reply to DMs anywhere in Discord.",
+    description: "Adds a floating, draggable DM window (v2) so you can read and reply to DMs anywhere in Discord.",
     authors: [{ name: "User", id: 0n }],
     settings,
 
@@ -405,21 +406,30 @@ export default definePlugin({
         container.id = "vc-floating-dm-dock";
         document.body.appendChild(container);
 
-        const mountRoot = createRoot ?? (ReactDOM as any)?.createRoot;
-        if (mountRoot) {
-            root = mountRoot(container);
+        const anyCommon = WebpackCommon as any;
+        const createRootFn =
+            anyCommon.createRoot ||
+            anyCommon.ReactDOMClient?.createRoot ||
+            anyCommon.ReactDOM?.createRoot ||
+            ReactDOMClientLazy?.createRoot;
+
+        if (typeof createRootFn === "function") {
+            root = createRootFn(container);
             root.render(<FloatingDmDock />);
+        } else if (typeof anyCommon.ReactDOM?.render === "function") {
+            anyCommon.ReactDOM.render(<FloatingDmDock />, container);
         } else {
-            (ReactDOM as any).render(<FloatingDmDock />, container);
+            throw new Error("Could not locate React createRoot or render in Discord");
         }
     },
 
     stop() {
+        const anyCommon = WebpackCommon as any;
         if (root) {
             root.unmount();
             root = null;
-        } else if (container && (ReactDOM as any)?.unmountComponentAtNode) {
-            (ReactDOM as any).unmountComponentAtNode(container);
+        } else if (container && typeof anyCommon.ReactDOM?.unmountComponentAtNode === "function") {
+            anyCommon.ReactDOM.unmountComponentAtNode(container);
         }
         container?.remove();
         container = null;
