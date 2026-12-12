@@ -9,6 +9,7 @@ import definePlugin, { OptionType } from "@utils/types";
 import { findByPropsLazy } from "@webpack";
 import {
     ChannelStore,
+    createRoot,
     FluxDispatcher,
     MessageActions,
     MessageStore,
@@ -391,6 +392,7 @@ function FloatingDmDock() {
 }
 
 let container: HTMLDivElement | null = null;
+let root: any = null;
 
 export default definePlugin({
     name: "FloatingDmDock",
@@ -402,14 +404,24 @@ export default definePlugin({
         container = document.createElement("div");
         container.id = "vc-floating-dm-dock";
         document.body.appendChild(container);
-        ReactDOM.render(<FloatingDmDock />, container);
+
+        const mountRoot = createRoot ?? (ReactDOM as any)?.createRoot;
+        if (mountRoot) {
+            root = mountRoot(container);
+            root.render(<FloatingDmDock />);
+        } else {
+            (ReactDOM as any).render(<FloatingDmDock />, container);
+        }
     },
 
     stop() {
-        if (container) {
-            ReactDOM.unmountComponentAtNode(container);
-            container.remove();
-            container = null;
+        if (root) {
+            root.unmount();
+            root = null;
+        } else if (container && (ReactDOM as any)?.unmountComponentAtNode) {
+            (ReactDOM as any).unmountComponentAtNode(container);
         }
+        container?.remove();
+        container = null;
     },
 });
