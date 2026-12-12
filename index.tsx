@@ -19,7 +19,7 @@ import {
     useRef,
     useState,
 } from "@webpack/common";
-import { createRoot, Root } from "react-dom/client";
+import { ReactDOM } from "@webpack/common";
 
 const PrivateChannelSortStore = findByPropsLazy("getPrivateChannelIds");
 
